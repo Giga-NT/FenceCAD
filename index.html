@@ -1063,8 +1063,9 @@ function loadImportedModel(asset){
 const MM_PER_UNIT={mm:1,cm:10,m:1000};
 function getImportedModelUnitScale(extension,object){
  const chosen=document.querySelector('#importUnits')?.value||'auto';
- if(extension==='glb'||extension==='gltf')return 1000;
+ // Явный выбор пользователя имеет приоритет для любого формата, включая GLB/GLTF.
  if(chosen!=='auto')return MM_PER_UNIT[chosen]||1;
+ if(extension==='glb'||extension==='gltf')return 1000;
  if(extension==='fbx'){
   // FBXLoader сохраняет GlobalSettings.UnitScaleFactor в userData.
   // Значение FBX задано относительно сантиметров: 1 = сантиметр.
