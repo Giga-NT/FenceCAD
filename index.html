@@ -512,66 +512,77 @@ function makeRosette(size,t,mat){
  return g;
 }
 
-// Витая корзинка из двух переплетённых прутков
+// Корзинка с продольными рёбрами и перекрёстным плетением
 function makeBasket(size,t,mat){
- const g=new THREE.Group();
- const width=size*.25;
- const height=size*.76;
-
- for(let side of [-1,1]){
-  const points=[];
-
-  for(let i=0;i<=160;i++){
-   const u=i/160;
-   const a=u*Math.PI*5;
-   points.push([
-    Math.cos(a)*width*.5*side,
-    (u-.5)*height,
-    Math.sin(a)*width*.5
-   ]);
-  }
-
-  tube(g,points,t*.46,mat);
+ const g=new THREE.Group(), width=size*.29, height=size*.76, radius=width*.5;
+ addSphere(g,0,0,0,radius*.78,mat,.48).scale.y=height/(radius*2)*.92;
+ for(let i=0;i<10;i++){
+  const a=i*Math.PI*2/10,x=Math.cos(a)*radius*.82,z=Math.sin(a)*radius*.82;
+  tube(g,[[x,-height*.48,z],[x*.82,-height*.2,z*.82],[x*.82,height*.2,z*.82],[x,height*.48,z]],t*.34,mat);
  }
-
- const top=new THREE.Mesh(
-  new THREE.TorusGeometry(width*.48,t*.48,14,64),
-  mat
- );
- top.rotation.x=Math.PI/2;
- top.position.y=height*.5;
- g.add(top);
-
- const bottom=top.clone();
- bottom.position.y=-height*.5;
- g.add(bottom);
-
+ for(const direction of [-1,1]){
+  const points=[];
+  for(let i=0;i<=220;i++){
+   const u=i/220,a=direction*u*Math.PI*8,taper=.72+.28*Math.pow(Math.abs(u-.5)*2,1.5);
+   points.push([Math.cos(a)*radius*taper,(u-.5)*height,Math.sin(a)*radius*taper]);
+  }
+  tube(g,points,t*.42,mat);
+ }
+ for(const y of [-height*.5,height*.5]){
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(radius*.94,t*.62,12,64),mat);
+  rim.rotation.x=Math.PI/2; rim.position.y=y; rim.castShadow=true; g.add(rim);
+ }
+ addSphere(g,0,-height*.5,0,t*1.25,mat);
+ addSphere(g,0,height*.5,0,t*1.25,mat);
  return g;
 }
 
-// Гранёная пика
+// Гранёная пика с выраженным наконечником и декоративной втулкой
 function makeSpear(size,t,mat){
  const g=new THREE.Group();
+ addLathe(g,[[t*.34,-size*.5],[t*.72,-size*.44],[t*.78,-size*.36],[t*.5,-size*.31],[t*.58,-size*.25],[size*.10,size*.30],[size*.12,size*.37],[size*.065,size*.44],[0,size*.5]],mat,8);
+ const collar=new THREE.Mesh(new THREE.CylinderGeometry(t*1.25,t*1.25,t*.85,12),mat);
+ collar.position.y=-size*.32; collar.castShadow=true; g.add(collar);
+ const lower=new THREE.Mesh(new THREE.TorusGeometry(t*.9,t*.22,8,24),mat);
+ lower.position.y=-size*.39; g.add(lower);
+ return g;
+}
 
- addLathe(g,[
-  [t*.3,-size*.5],
-  [t*.7,-size*.43],
-  [t*.75,-size*.36],
-  [t*.48,-size*.30],
-  [t*.55,-size*.22],
-  [size*.12,size*.34],
-  [size*.09,size*.43],
-  [0,size*.5]
- ],mat,8);
+// Литая шишка с чешуйками, уложенными рядами
+function makePinecone(size,t,mat){
+ const g=new THREE.Group(),h=size*.78,r=size*.19;
+ addLathe(g,[[0,-h*.5],[r*.55,-h*.42],[r,-h*.18],[r*.82,h*.16],[r*.42,h*.42],[0,h*.5]],mat,32);
+ const scaleMat=material(0x9b805c),rows=7,count=9;
+ for(let row=0;row<rows;row++){
+  const u=(row+.5)/rows,y=(u-.5)*h*.88,ringR=r*Math.sin(Math.PI*(.12+u*.76));
+  for(let j=0;j<count;j++){
+   const a=(j+(row%2)*.5)*Math.PI*2/count;
+   const scale=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),scaleMat);
+   scale.position.set(Math.cos(a)*ringR,y,Math.sin(a)*ringR);
+   scale.scale.set(size*.052,size*.075,size*.035);
+   scale.rotation.z=-Math.cos(a)*.35; scale.rotation.x=Math.sin(a)*.35;
+   scale.castShadow=true; g.add(scale);
+  }
+ }
+ addSphere(g,0,-h*.48,0,t*.8,mat);
+ return g;
+}
 
- const collar=new THREE.Mesh(
-  new THREE.CylinderGeometry(t*1.15,t*1.15,t*.8,16),
-  mat
- );
-
- collar.position.y=-size*.31;
- g.add(collar);
-
+// Витой элемент из двух встречных спиральных прутков
+function makeTwist(size,t,mat){
+ const g=new THREE.Group(),radius=size*.095,h=size*.82;
+ for(const direction of [-1,1]){
+  const points=[];
+  for(let i=0;i<=180;i++){
+   const u=i/180,a=direction*u*Math.PI*7;
+   points.push([Math.cos(a)*radius,(u-.5)*h,Math.sin(a)*radius]);
+  }
+  tube(g,points,t*.48,mat);
+ }
+ for(const y of [-h*.5,h*.5]){
+  const collar=new THREE.Mesh(new THREE.CylinderGeometry(t*1.15,t*1.15,t*.65,16),mat);
+  collar.position.y=y; g.add(collar);
+ }
  return g;
 }
 
@@ -700,59 +711,30 @@ function makeHeart(size,t,mat){
 
 // Фабрика элементов
 function buildElement(type,size,t,mat){
-
  switch(type){
-
-  case 'volute':
-   return makeVolute(size,t,mat);
-
-  case 'double':
-   return makeDoubleVolute(size,t,mat);
-
-  case 'leaf':
-   return makeLeaf(size,t,mat);
-
-  case 'acanthus':
-   return makeAcanthusPair(size,t,mat);
-
-  case 'vine':
-   return makeVine(size,t,mat);
-
-  case 'rosette':
-   return makeRosette(size,t,mat);
-
-  case 'basket':
-   return makeBasket(size,t,mat);
-
-  case 'spear':
-   return makeSpear(size,t,mat);
-
-  case 'ring':
-   return makeRing(size,t,mat);
-
-  case 'cartouche':
-   return makeCartouche(size,t,mat);
-
-  case 'heart':
-   return makeHeart(size,t,mat);
-
-  default:
-   return new THREE.Group();
+  case 'volute': return makeVolute(size,t,mat);
+  case 'double': return makeDoubleVolute(size,t,mat);
+  case 'leaf': return makeLeaf(size,t,mat);
+  case 'acanthus': return makeAcanthusPair(size,t,mat);
+  case 'vine': return makeVine(size,t,mat);
+  case 'rosette': return makeRosette(size,t,mat);
+  case 'basket': return makeBasket(size,t,mat);
+  case 'spear': return makeSpear(size,t,mat);
+  case 'pinecone': return makePinecone(size,t,mat);
+  case 'twist': return makeTwist(size,t,mat);
+  case 'ring': return makeRing(size,t,mat);
+  case 'cartouche': return makeCartouche(size,t,mat);
+  case 'heart': return makeHeart(size,t,mat);
+  default: return new THREE.Group();
  }
 }
 
 // Названия элементов
 const names={
- volute:'Волюта классическая',
- double:'Волюта парная',
- leaf:'Лист кованый',
- acanthus:'Акант парный',
- vine:'Растительная лоза',
- rosette:'Розетка литая',
- basket:'Корзинка витая',
- spear:'Пика гранёная',
- ring:'Кольцо декоративное',
- cartouche:'Картуш барочный',
+ volute:'Волюта классическая',double:'Волюта парная',leaf:'Лист кованый',
+ acanthus:'Акант парный',vine:'Растительная лоза',rosette:'Розетка литая',
+ basket:'Корзинка витая',spear:'Пика гранёная',pinecone:'Шишка литая',
+ twist:'Пруток витой',ring:'Кольцо декоративное',cartouche:'Картуш барочный',
  heart:'Рокайль'
 };
 
@@ -763,24 +745,25 @@ const catalog={
   ['double','Парная волюта','Симметричная композиция'],
   ['heart','Рокайль','Сердцевидный мотив']
  ],
-
  botanic:[
   ['leaf','Лист','Рельефные прожилки'],
   ['acanthus','Акант','Парная композиция'],
   ['vine','Лоза','Листья и ягоды']
  ],
-
  cast:[
   ['rosette','Розетка','Многослойные лепестки'],
   ['cartouche','Картуш','Литая накладка'],
-  ['ring','Кольцо','Декоративный обод']
+  ['ring','Кольцо','Декоративный обод'],
+  ['pinecone','Шишка','Чешуйчатое литьё']
  ],
-
  metal:[
-  ['basket','Корзинка','Витые прутки'],
-  ['spear','Пика','Гранёный наконечник']
+  ['basket','Корзинка','Перекрёстное плетение'],
+  ['spear','Пика','Гранёный наконечник'],
+  ['twist','Витой пруток','Двойная спираль']
  ]
 };
+
+
 
 
 // ==========================================
