@@ -1146,18 +1146,20 @@ function findUploadedModel(object){
  return null;
 }
 document.querySelector('#importUnits').addEventListener('change',()=>{
- const wrapper=findUploadedModel(selected);
- if(!wrapper)return; // Выбор единиц также применяется к следующим импортам.
- const importedRoot=wrapper.children.find(child=>child.isObject3D);
- if(!importedRoot)return;
- const oldScale=Number(wrapper.userData.sourceUnitScale)||1;
- const nextScale=getImportedModelUnitScale(wrapper.userData.sourceExtension||wrapper.userData.importedFormat?.toLowerCase(),importedRoot);
- if(!Number.isFinite(nextScale)||nextScale<=0)return;
- importedRoot.scale.multiplyScalar(nextScale/oldScale);
- wrapper.userData.sourceUnitScale=nextScale;
- wrapper.updateMatrixWorld(true);
- wrapper.userData.sourceDimensionsMm=new THREE.Box3().setFromObject(wrapper).getSize(new THREE.Vector3()).toArray();
- updateProperties();updateSelectionHelper();
+ // Пересчитываем все уже загруженные пользовательские модели без повторного импорта.
+ root.traverse(wrapper=>{
+  if(!wrapper.userData?.isUploadedModel)return;
+  const importedRoot=wrapper.children.find(child=>child.isObject3D);
+  if(!importedRoot)return;
+  const oldScale=Number(wrapper.userData.sourceUnitScale)||1;
+  const nextScale=getImportedModelUnitScale(wrapper.userData.sourceExtension||wrapper.userData.importedFormat?.toLowerCase(),importedRoot);
+  if(!Number.isFinite(nextScale)||nextScale<=0)return;
+  importedRoot.scale.multiplyScalar(nextScale/oldScale);
+  wrapper.userData.sourceUnitScale=nextScale;
+  wrapper.updateMatrixWorld(true);
+  wrapper.userData.sourceDimensionsMm=new THREE.Box3().setFromObject(wrapper).getSize(new THREE.Vector3()).toArray();
+ });
+ updateProperties();updateSelectionHelper();fitScene();
 });
 
 function createObject(type){
