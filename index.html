@@ -27,6 +27,8 @@ button:hover{border-color:#d9aa6c}
 .tab.active{background:#72502f;border-color:#d9aa6c;box-shadow:inset 0 0 0 1px #d9aa6c33}
 .tab[data-tab="imported"]{grid-column:1/-1;min-height:46px;background:#303a42;border:1px solid #a87a4c;color:#f0c995;font-size:13px;letter-spacing:.6px}
 .tab[data-tab="imported"].active{background:linear-gradient(110deg,#936237,#624326);color:white;border-color:#e0b47c}
+.sideIntro{padding:5px 2px 14px;border-bottom:1px solid #414a51;margin-bottom:12px}.sideEyebrow{font-size:9px;letter-spacing:1.7px;color:#c49a6a;font-weight:700}.sideIntro h2{font-size:18px;line-height:1.2;margin:7px 0;color:#f1e4d3}.sideIntro p{font-size:11px;color:#aab3b9;line-height:1.45;margin:0}
+.workflowGroup{border:1px solid #414a51;border-radius:8px;background:#1a2127;margin:0 0 9px;overflow:hidden}.workflowGroup>summary{display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer;padding:11px 12px;min-height:58px}.workflowGroup>summary::-webkit-details-marker{display:none}.workflowGroup>summary:after{content:'＋';margin-left:auto;color:#d9aa6c;font-size:16px}.workflowGroup[open]>summary:after{content:'−'}.stepIcon{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:7px;background:#4a3827;color:#e7bd8e;font-size:11px;font-weight:800}.workflowGroup summary b,.workflowGroup summary small{display:block}.workflowGroup summary b{font-size:12px;color:#f0e4d6}.workflowGroup summary small{font-size:10px;color:#9daab2;margin-top:3px}.workflowBody{padding:0 11px 12px;border-top:1px solid #303a42}.fieldGrid{display:grid;gap:8px}.fieldGrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}.fieldGrid label{line-height:1.25;min-height:25px}.actionButton{width:100%;margin-top:10px;min-height:42px;font-weight:700}.actionButton span{font-size:16px;margin-right:5px}.compactActions{margin:8px 0 0}.compactActions button{font-size:11px}.mutedLabel{color:#87949c;font-weight:400}.sectionHeading{display:flex;align-items:center;gap:10px;margin:17px 0 10px;padding:0 2px}.sectionHeading>span{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#4a3827;color:#e7bd8e;font-size:19px}.sectionHeading b,.sectionHeading small{display:block}.sectionHeading b{font-size:13px;color:#f0e4d6}.sectionHeading small{font-size:10px;color:#9daab2;margin-top:3px}.insertSettings{padding:11px;background:#171e24;border:1px solid #46515a;border-radius:8px;margin-bottom:12px}.settingsTitle{font-size:11px;font-weight:700;color:#d9aa6c;margin-bottom:8px}.insertSettings .note{margin:5px 0 10px}.insertSettings .note b{color:#e1c19b}
 .catalog{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 #importTools{display:none;grid-column:1/-1;gap:6px;margin:0 0 10px}
 #importTools.visible{display:grid}
@@ -159,85 +161,87 @@ aside{min-width:0;overscroll-behavior:contain}
 <div class="app">
 
 <aside id="libraryPanel">
-<h3>Библиотека декора</h3>
+<div class="sideIntro">
+ <div class="sideEyebrow">FENCE CAD · РАБОЧЕЕ МЕСТО</div>
+ <h2>Конструктор ограждений</h2>
+ <p>Сначала создай секцию, затем добавляй декор из библиотеки.</p>
+</div>
+
+<details class="workflowGroup" open>
+ <summary><span class="stepIcon">01</span><span><b>Габариты секции</b><small>Ширина и высота готового пролёта</small></span></summary>
+ <div class="workflowBody">
+  <div class="fieldGrid two">
+   <div><label for="panelW">↔ Ширина, мм</label><input id="panelW" type="number" min="300" value="2500"></div>
+   <div><label for="panelH">↕ Высота, мм</label><input id="panelH" type="number" min="300" value="1500"></div>
+  </div>
+  <button id="makeFrame" class="primary actionButton"><span>▦</span> Создать / обновить секцию</button>
+  <p class="note">Внимание: создание секции заменяет текущий каркас. Уже добавленные декоративные детали могут быть удалены вместе с ним.</p>
+ </div>
+</details>
+
+<details class="workflowGroup">
+ <summary><span class="stepIcon">02</span><span><b>Столбы и перекладины</b><small>Профиль и размеры каркаса</small></span></summary>
+ <div class="workflowBody">
+  <label for="postShape">▥ Форма столбов</label>
+  <select id="postShape"><option value="square">Квадратная</option><option value="rect">Прямоугольная</option><option value="round">Круглая</option></select>
+  <div class="fieldGrid two">
+   <div><label for="postWidth">Ширина столба, мм</label><input id="postWidth" type="number" min="20" max="200" value="80"></div>
+   <div><label for="postDepth">Глубина / Ø, мм</label><input id="postDepth" type="number" min="20" max="200" value="80"></div>
+  </div>
+  <label for="railShape">━ Форма перекладин</label>
+  <select id="railShape"><option value="square">Квадратная</option><option value="rect">Прямоугольная</option><option value="round">Круглая</option></select>
+  <div class="fieldGrid two">
+   <div><label for="railHeight">Высота профиля, мм</label><input id="railHeight" type="number" min="15" max="120" value="50"></div>
+   <div><label for="railDepth">Глубина / Ø, мм</label><input id="railDepth" type="number" min="15" max="120" value="50"></div>
+  </div>
+  <p class="note">Эти параметры применятся при следующем нажатии «Создать / обновить секцию».</p>
+ </div>
+</details>
+
+<details class="workflowGroup" open>
+ <summary><span class="stepIcon">03</span><span><b>Заполнение секции</b><small>Прутья и расстояние между ними</small></span></summary>
+ <div class="workflowBody">
+  <label for="barShape">║ Форма прутка</label>
+  <select id="barShape"><option value="square">Квадрат</option><option value="round">Круг</option></select>
+  <div class="fieldGrid two">
+   <div><label for="barSize">Сечение, мм</label><input id="barSize" type="number" min="6" max="40" value="16"></div>
+   <div><label for="barSpacing">Шаг, мм</label><input id="barSpacing" type="number" min="40" max="400" value="120"></div>
+  </div>
+  <label for="barCount">Количество прутьев <span class="mutedLabel">0 — автоматически</span></label>
+  <input id="barCount" type="number" min="0" max="200" value="0">
+  <button id="rebuildInfill" class="actionButton"><span>⟳</span> Перестроить заполнение</button>
+  <div class="row compactActions"><button id="removeBars" class="danger">✕ Удалить прутья</button><button id="restoreBars">↶ Вернуть прутья</button></div>
+  <p id="infillSummary" class="note">Прутья распределяются равномерно. Перестройка не затрагивает столбы, перекладины и декор.</p>
+ </div>
+</details>
+
+<div class="sectionHeading"><span>✥</span><div><b>Библиотека элементов</b><small>Нажми на модель, чтобы добавить её в сцену</small></div></div>
+<div class="insertSettings">
+ <div class="settingsTitle">⚙ Параметры добавляемой детали</div>
+ <label for="newSize">Габарит модели, мм</label>
+ <input id="newSize" type="number" min="20" value="420">
+ <p class="note"><b>Что это значит?</b> Для 3D-моделей это размер самой длинной стороны модели после вставки. Например, 420 мм — модель будет вписана в габарит 420 мм. Для встроенных орнаментов это базовый размер фигуры.</p>
+ <label for="newThickness">Толщина / диаметр прутка, мм</label>
+ <input id="newThickness" type="number" min="1" value="12">
+ <p class="note">Используется встроенными процедурными орнаментами. На импортированные FBX/GLB-модели не влияет.</p>
+ <label for="newMaterial">🎨 Материал новых деталей</label>
+ <select id="newMaterial"><option value="dark">Чёрная сталь</option><option value="bronze">Бронза</option><option value="silver">Графит</option><option value="gold">Латунь</option></select>
+</div>
 
 <div class="tabs">
-<button class="tab active" data-tab="scroll">Волюта</button>
-<button class="tab" data-tab="botanic">Растения</button>
-<button class="tab" data-tab="cast">Литьё</button>
-<button class="tab" data-tab="metal">Металл</button>
-<button class="tab" data-tab="imported">3D модели</button>
+ <button class="tab active" data-tab="scroll">〰 Волюта</button>
+ <button class="tab" data-tab="botanic">❧ Растения</button>
+ <button class="tab" data-tab="cast">✥ Литьё</button>
+ <button class="tab" data-tab="metal">▤ Металл</button>
+ <button class="tab" data-tab="imported">▦ 3D модели</button>
 </div>
 
 <div id="importTools">
- <input id="modelSearch" type="search" placeholder="Поиск модели по названию…">
+ <input id="modelSearch" type="search" placeholder="⌕ Поиск модели по названию…">
  <select id="modelCategory"><option value="all">Все категории</option><option value="balusters">Балясины</option><option value="finials">Пики и навершия</option><option value="rosettes">Розетки</option><option value="cartouches">Картуши</option><option value="ornaments">Орнаменты и соединители</option><option value="sections">Секции ограждения</option><option value="gates">Калитки и ворота</option><option value="posts">Стойки и опоры</option></select>
  <select id="modelSort"><option value="name">Сортировка: по названию А–Я</option><option value="nameDesc">По названию Я–А</option><option value="category" selected>По категориям</option></select>
 </div>
 <div id="catalog" class="catalog"></div>
-
-<h3>Размер элемента</h3>
-<label>Высота, мм</label>
-<input id="newSize" type="number" value="420">
-
-<label>Толщина металла, мм</label>
-<input id="newThickness" type="number" value="12">
-
-<label>Материал</label>
-<select id="newMaterial">
-<option value="dark">Чёрная сталь</option>
-<option value="bronze">Бронза</option>
-<option value="silver">Графит</option>
-<option value="gold">Латунь</option>
-</select>
-
-<h3>Рабочая секция</h3>
-<div class="row">
-<div>
-<label>Ширина</label>
-<input id="panelW" type="number" value="2500">
-</div>
-<div>
-<label>Высота</label>
-<input id="panelH" type="number" value="1500">
-</div>
-</div>
-
-<button id="makeFrame" class="primary" style="width:100%">
-Создать / заменить каркас
-</button>
-
-<h3>Опоры и перекладины</h3>
-<div class="row"><div><label>Форма опор</label><select id="postShape"><option value="square">Квадратная</option><option value="rect">Прямоугольная</option><option value="round">Круглая</option></select></div></div>
-<div class="row"><div><label>Ширина опоры, мм</label><input id="postWidth" type="number" min="20" max="200" value="80"></div><div><label>Глубина / диаметр, мм</label><input id="postDepth" type="number" min="20" max="200" value="80"></div></div>
-<div class="row"><div><label>Форма перекладин</label><select id="railShape"><option value="square">Квадратная</option><option value="rect">Прямоугольная</option><option value="round">Круглая</option></select></div></div>
-<div class="row"><div><label>Высота профиля, мм</label><input id="railHeight" type="number" min="15" max="120" value="50"></div><div><label>Глубина / диаметр, мм</label><input id="railDepth" type="number" min="15" max="120" value="50"></div></div>
-<p class="note">Настройки применяются при создании или замене каркаса.</p>
-<h3>Вертикальное заполнение</h3>
-
-<label>Форма прутка</label>
-<select id="barShape">
-<option value="square">Квадрат</option>
-<option value="round">Круг</option>
-</select>
-
-<label>Размер сечения, мм</label>
-<input id="barSize" type="number" min="6" max="40" value="16">
-<div class="row"><button id="removeBars" class="danger">Удалить все прутья</button><button id="restoreBars">Вернуть прутья</button></div>
-
-<label>Максимальный шаг между прутьями, мм</label>
-<input id="barSpacing" type="number" min="40" max="400" value="120">
-
-<label>Точное количество прутьев <span style="color:#8e9ba4">(0 — автоматически)</span></label>
-<input id="barCount" type="number" min="0" max="200" value="0">
-
-<button id="rebuildInfill" style="width:100%;margin-top:8px">Перестроить только заполнение</button>
-<p id="infillSummary" class="note">Прутки распределяются равномерно между стойками. Изменение заполнения не затронет каркас и декор.</p>
-
-<p class="note">
-Декоративные детали добавляются в сцену как отдельные объекты.
-Размеры задаются в миллиметрах.
-</p>
 </aside>
 
 <main id="viewport">
