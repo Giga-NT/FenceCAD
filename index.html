@@ -272,7 +272,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <input id="projectFile" type="file" accept=".fencecad,.json,application/json" hidden>
 <button id="uploadModel" class="primary">Загрузить 3D</button>
 <select id="importUnits" aria-label="Единицы исходной 3D-модели" title="Единицы исходной 3D-модели" style="width:auto;max-width:105px;padding:8px 5px;font-size:11px"><option value="auto">Ед.: авто</option><option value="mm">Ед.: мм</option><option value="cm">Ед.: см</option><option value="m">Ед.: м</option></select>
-<input id="modelFile" type="file" accept=".glb,.gltf,.fbx,.obj,model/gltf-binary,model/gltf+json" hidden>
+<input id="modelFile" type="file" accept=".glb,.gltf,.fbx,.obj,.stl,model/gltf-binary,model/gltf+json,model/stl" hidden>
 <button id="export">Экспорт GLB</button>
 </div>
 
@@ -371,6 +371,7 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
+import {STLLoader} from 'three/addons/loaders/STLLoader.js';
 
 const canvas=document.querySelector('#view');
 function buildAccordion(panel){
@@ -1079,9 +1080,9 @@ function getImportedModelUnitScale(extension,object){
 async function loadUserModelFile(file){
  if(!file)return;
  const extension=file.name.split('.').pop().toLowerCase();
- const formatMap={glb:'GLB',gltf:'GLTF',fbx:'FBX',obj:'OBJ'};
+ const formatMap={glb:'GLB',gltf:'GLTF',fbx:'FBX',obj:'OBJ',stl:'STL'};
  const format=formatMap[extension];
- if(!format){alert('Формат не поддерживается. Выбери GLB, GLTF, FBX или OBJ.');return;}
+ if(!format){alert('Формат не поддерживается. Выбери GLB, GLTF, FBX, OBJ или STL.');return;}
  const button=document.querySelector('#uploadModel');
  button.disabled=true;button.textContent='Загрузка…';
  try{
@@ -1094,6 +1095,11 @@ async function loadUserModelFile(file){
    object=loaded.scene||loaded.scenes?.[0];
   }else if(extension==='fbx'){
    object=new FBXLoader().parse(await file.arrayBuffer(),'');
+  }else if(extension==='stl'){
+   const geometry=new STLLoader().parse(await file.arrayBuffer());
+   if(!geometry.attributes.normal)geometry.computeVertexNormals();
+   const material=new THREE.MeshStandardMaterial({color:document.querySelector('#newMaterial').value,roughness:.72,metalness:.08,side:THREE.DoubleSide});
+   object=new THREE.Mesh(geometry,material);
   }else{
    object=new OBJLoader().parse(await file.text());
   }
@@ -1127,7 +1133,7 @@ async function loadUserModelFile(file){
   alert('Модель загружена в миллиметрах. Реальный размер: '+sizeLabel+' мм. Меши и их структура сохранены.');
  }catch(error){
   console.error('User model import error:',error);
-  alert('Не удалось загрузить модель: '+error.message+'\nДля GLTF с отдельными файлами используй GLB.');
+  alert('Не удалось загрузить модель: '+error.message+'\nДля GLTF с отдельными файлами используй GLB. STL импортируется без исходного материала; единицы по умолчанию — мм.');
  }finally{
   button.disabled=false;button.textContent='Загрузить 3D';
  }
