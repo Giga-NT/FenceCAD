@@ -953,7 +953,7 @@ const raycaster=new THREE.Raycaster();
 const mouse=new THREE.Vector2();
 
 function loadImportedModel(asset){
- const isGLB=/\\.glb(?:$|\\?)/i.test(asset.path);
+ const isGLB=asset.path.toLowerCase().split('?')[0].endsWith('.glb');
  const loader=isGLB?new GLTFLoader():new FBXLoader();
  const size=Math.max(20,Number(document.querySelector('#newSize').value)||420);
  const button=[...document.querySelectorAll('#catalog .item')].find(b=>b.querySelector('b')?.textContent===asset.name);
