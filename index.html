@@ -267,7 +267,10 @@ aside{min-width:0;overscroll-behavior:contain}
 <div class="toolbar">
 <button id="fit">Вписать</button>
 <button id="gridBtn">Сетка</button>
-<button id="export" class="primary">Экспорт GLB</button>
+<button id="saveProject" class="primary">Сохранить проект</button>
+<button id="openProject">Открыть проект</button>
+<input id="projectFile" type="file" accept=".fencecad,.json,application/json" hidden>
+<button id="export">Экспорт GLB</button>
 </div>
 
 <div class="hint">
@@ -1837,6 +1840,105 @@ document.querySelector('#gridBtn').addEventListener(
   grid.visible=showGrid;
  }
 );
+
+// ==========================================
+// ПРОЕКТЫ FENCECAD: СОХРАНЕНИЕ И ОТКРЫТИЕ
+// ==========================================
+
+const projectSettingsIds=[
+ 'panelW','panelH','postWidth','postDepth','railHeight','railDepth',
+ 'postShape','railShape','barShape','barSize','barSpacing','barCount',
+ 'newSize','newThickness','newMaterial'
+];
+
+function saveProject(){
+ try{
+  const project={
+   format:'FenceCAD-project',
+   version:1,
+   savedAt:new Date().toISOString(),
+   root:root.toJSON(),
+   camera:{position:camera.position.toArray(),target:controls.target.toArray()},
+   settings:Object.fromEntries(projectSettingsIds.map(id=>[id,document.querySelector('#'+id)?.value??'']))
+  };
+  const json=JSON.stringify(project);
+  const blob=new Blob([json],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  const rawName=prompt('Название проекта','Мой проект FenceCAD');
+  if(rawName===null){URL.revokeObjectURL(url);return;}
+  const safeName=(rawName.trim()||'FenceCAD-project').replace(/[\\/:*?"<>|]+/g,'-').slice(0,80);
+  link.href=url;
+  link.download=safeName+'.fencecad';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+ }catch(error){
+  console.error('Project save error:',error);
+  alert('Не удалось сохранить проект: '+error.message);
+ }
+}
+
+async function openProjectFile(file){
+ if(!file)return;
+ try{
+  const project=JSON.parse(await file.text());
+  if(project.format!=='FenceCAD-project'||!project.root?.object){
+   throw new Error('Это не файл проекта FenceCAD.');
+  }
+  const parsed=new THREE.ObjectLoader().parse(project.root.object);
+  if(!parsed||!parsed.isGroup)throw new Error('Не удалось прочитать 3D-сцену проекта.');
+
+  if(selectedHelper){scene.remove(selectedHelper);selectedHelper.geometry.dispose();selectedHelper=null;}
+  root.traverse(child=>{
+   if(child.geometry)child.geometry.dispose();
+   if(child.material){
+    const list=Array.isArray(child.material)?child.material:[child.material];
+    list.forEach(mat=>mat.dispose());
+   }
+  });
+  root.clear();
+  while(parsed.children.length)root.add(parsed.children[0]);
+
+  frame=null;
+  root.traverse(child=>{if(child.userData?.isFrame&&!frame)frame=child;});
+  selectObject(null);
+  moveMode=false;
+  refreshSelectionTools();
+
+  if(project.settings&&typeof project.settings==='object'){
+   projectSettingsIds.forEach(id=>{
+    const el=document.querySelector('#'+id);
+    if(el&&project.settings[id]!==undefined)el.value=project.settings[id];
+   });
+   const materialSelect=document.querySelector('#newMaterial');
+   if(materialSelect)materialSelect.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  if(project.camera?.position?.length===3){
+   camera.position.fromArray(project.camera.position);
+  }
+  if(project.camera?.target?.length===3){
+   controls.target.fromArray(project.camera.target);
+  }else{
+   controls.target.set(0,700,0);
+  }
+  controls.update();
+  fitScene();
+  alert('Проект открыт. Все объекты доступны для дальнейшего редактирования.');
+ }catch(error){
+  console.error('Project open error:',error);
+  alert('Не удалось открыть проект: '+error.message);
+ }
+}
+
+document.querySelector('#saveProject').addEventListener('click',saveProject);
+document.querySelector('#openProject').addEventListener('click',()=>document.querySelector('#projectFile').click());
+document.querySelector('#projectFile').addEventListener('change',event=>{
+ const file=event.target.files?.[0];
+ openProjectFile(file);
+ event.target.value='';
+});
 
 // ==========================================
 // ЭКСПОРТ GLB
