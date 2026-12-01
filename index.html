@@ -8,7 +8,8 @@
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#15191d;color:#e8e8e8;font:14px Arial}
+body{margin:0;background:#15191d;color:#e8e8e8;font:14px Arial;overflow:hidden}
+html{height:100%;-webkit-text-size-adjust:100%}
 header{height:55px;padding:17px 20px;background:#20262c;border-bottom:1px solid #414a51}
 header b{letter-spacing:2px;color:#d9aa6c}
 .app{display:grid;grid-template-columns:280px 1fr 260px;height:calc(100vh - 55px)}
@@ -41,10 +42,49 @@ input,select{width:100%;padding:8px;background:#151b20;color:white;border:1px so
 .hint{position:absolute;bottom:10px;left:10px;background:#171d22dd;padding:8px;font-size:11px;color:#bbc4ca}
 .note{font-size:11px;color:#9daab2;line-height:1.5}
 .empty{padding:12px;background:#151b20;color:#aab3b9}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px}
+.headerActions{display:none;gap:6px}
+.headerActions button{min-height:38px;padding:7px 10px}
+.app{height:calc(100vh - 55px);height:calc(100dvh - 55px);min-height:0}
+aside{min-width:0;overscroll-behavior:contain}
+.accordionGroup{border-bottom:1px solid #414a51;padding-bottom:8px;margin-bottom:8px}
+.accordionGroup>summary{list-style:none;cursor:pointer;color:#d9aa6c;font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;padding:9px 22px 9px 2px;position:relative}
+.accordionGroup>summary::-webkit-details-marker{display:none}
+.accordionGroup>summary:after{content:'＋';position:absolute;right:4px;top:7px;color:#d9aa6c}
+.accordionGroup[open]>summary:after{content:'−'}
+.panelBackdrop{display:none}
 @media(max-width:900px){
-.app{grid-template-columns:230px 1fr}
-aside:last-child{display:none}
+ body{overflow:hidden}
+ header{height:56px;padding:0 max(10px,env(safe-area-inset-left)) 0 max(10px,env(safe-area-inset-right))}
+ header b{font-size:11px;letter-spacing:1px;white-space:nowrap}
+ .headerActions{display:flex}
+ .app{display:block;height:calc(100vh - 56px);height:calc(100dvh - 56px);position:relative}
+ #viewport{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+ aside{position:fixed;z-index:30;top:56px;bottom:0;width:min(88vw,380px);max-width:100%;padding:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;transition:transform .22s ease;box-shadow:0 8px 30px #0008}
+ aside:first-of-type{left:0;transform:translateX(-105%);padding-bottom:max(18px,env(safe-area-inset-bottom))}
+ aside:last-of-type{right:0;left:auto;transform:translateX(105%);border-left:1px solid #414a51;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+ body.library-open aside:first-of-type{transform:translateX(0)}
+ body.properties-open aside:last-of-type{transform:translateX(0)}
+ .panelBackdrop{display:block;position:fixed;z-index:25;inset:56px 0 0;background:#0009;opacity:0;pointer-events:none;transition:opacity .2s}
+ body.library-open .panelBackdrop,body.properties-open .panelBackdrop{opacity:1;pointer-events:auto}
+ .toolbar{top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px}
+ .toolbar button{min-height:40px;padding:8px 10px;font-size:12px}
+ .hint{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));font-size:10px;line-height:1.35;max-width:calc(100% - 16px)}
+ .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .tab{min-height:42px;font-size:12px}
+ .catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .item{min-width:0;min-height:112px;padding:8px}
+ .item canvas{height:72px}
+ .item b{font-size:12px;line-height:1.3}
+ .item small{font-size:10px}
+ input,select{font-size:16px;min-height:42px;padding:9px}
+ label{font-size:12px}
+ button{min-height:40px;touch-action:manipulation}
+ .row{gap:8px}
+ .row button{flex:1}
+ #view{touch-action:none}
 }
+@media(max-width:390px){.headerActions button{font-size:11px;padding:6px 8px}header b{font-size:10px}.toolbar button{font-size:11px;padding:7px 8px}}
 </style>
 
 <!-- ВАЖНО: карта импортов должна стоять ДО module script -->
@@ -61,11 +101,12 @@ aside:last-child{display:none}
 <body>
 <header>
 <b>FENCE CAD / ORNAMENT BUILDER</b>
+<div class="headerActions"><button id="openLibrary">☰ Каталог</button><button id="openProperties">⚙ Свойства</button></div>
 </header>
 
 <div class="app">
 
-<aside>
+<aside id="libraryPanel">
 <h3>Библиотека декора</h3>
 
 <div class="tabs">
@@ -159,7 +200,7 @@ aside:last-child{display:none}
 </div>
 </main>
 
-<aside>
+<aside id="propertiesPanel">
 <h3>Свойства элемента</h3>
 
 <div id="selection" class="empty">
@@ -215,7 +256,7 @@ aside:last-child{display:none}
 
 </div>
 </aside>
-
+<div class="panelBackdrop" id="panelBackdrop"></div>
 </div>
 
 <script type="module">
@@ -226,6 +267,24 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 
 const canvas=document.querySelector('#view');
+function buildAccordion(panel){
+ const headings=[...panel.querySelectorAll(':scope > h3')];
+ headings.forEach((heading,index)=>{
+  const details=document.createElement('details');details.className='accordionGroup';details.open=index===0;
+  const summary=document.createElement('summary');summary.textContent=heading.textContent;details.appendChild(summary);
+  heading.parentNode.insertBefore(details,heading);
+  let node=heading.nextSibling;
+  while(node&&!(node.nodeType===1&&node.tagName==='H3')){const next=node.nextSibling;details.appendChild(node);node=next;}
+  heading.remove();
+ });
+}
+buildAccordion(document.querySelector('#libraryPanel'));
+buildAccordion(document.querySelector('#propertiesPanel'));
+const closePanels=()=>document.body.classList.remove('library-open','properties-open');
+document.querySelector('#openLibrary').addEventListener('click',()=>{const was=document.body.classList.contains('library-open');closePanels();if(!was)document.body.classList.add('library-open');});
+document.querySelector('#openProperties').addEventListener('click',()=>{const was=document.body.classList.contains('properties-open');closePanels();if(!was)document.body.classList.add('properties-open');});
+document.querySelector('#panelBackdrop').addEventListener('click',closePanels);
+document.querySelector('#libraryPanel').addEventListener('click',event=>{if(event.target.closest('.item')&&window.matchMedia('(max-width: 900px)').matches)closePanels();});
 const viewport=document.querySelector('#viewport');
 
 const renderer=new THREE.WebGLRenderer({
@@ -1514,8 +1573,8 @@ document.querySelector('#export').addEventListener(
 // ==========================================
 
 function resize(){
- const width=viewport.clientWidth;
- const height=viewport.clientHeight;
+ const width=Math.max(1,viewport.clientWidth);
+ const height=Math.max(1,viewport.clientHeight);
 
  camera.aspect=width/height;
  camera.updateProjectionMatrix();
