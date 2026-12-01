@@ -105,6 +105,10 @@ aside:last-child{display:none}
 Создать / заменить каркас
 </button>
 
+<h3>Опоры и перекладины</h3>
+<div class="row"><div><label>Форма опор</label><select id="postShape"><option value="square">Квадратные</option><option value="round">Круглые</option></select></div><div><label>Сечение опор, мм</label><input id="postSize" type="number" min="20" max="200" value="80"></div></div>
+<div class="row"><div><label>Форма перекладин</label><select id="railShape"><option value="square">Прямоугольные</option><option value="round">Круглые</option></select></div><div><label>Сечение перекладин, мм</label><input id="railSize" type="number" min="15" max="120" value="50"></div></div>
+<p class="note">Настройки применяются при создании или замене каркаса.</p>
 <h3>Вертикальное заполнение</h3>
 
 <label>Форма прутка</label>
@@ -115,6 +119,7 @@ aside:last-child{display:none}
 
 <label>Размер сечения, мм</label>
 <input id="barSize" type="number" min="6" max="40" value="16">
+<div class="row"><button id="removeBars" class="danger">Удалить все прутья</button><button id="restoreBars">Вернуть прутья</button></div>
 
 <label>Максимальный шаг по осям, мм</label>
 <input id="barSpacing" type="number" min="40" max="400" value="120">
@@ -184,8 +189,8 @@ aside:last-child{display:none}
 <div><label>Z</label><input id="scaleZ" type="number" step=".1" value="1"></div>
 </div>
 
-<label>Цвет</label>
-<input id="color" type="color" value="#252a2d">
+<label>Материал элемента</label>
+<select id="objectMaterial"><option value="dark">Чёрная сталь</option><option value="bronze">Бронза</option><option value="silver">Графит</option><option value="gold">Латунь</option></select>
 
 <div class="row">
 <button id="duplicate">Копировать</button>
@@ -820,6 +825,7 @@ function loadImportedModel(asset){
   wrapper.userData.isDecoration=true;
   wrapper.userData.importedFBX=true;
   wrapper.userData.sourcePath=asset.path;
+  wrapper.userData.displayColor=document.querySelector('#newMaterial').value;
   wrapper.add(object);
   wrapper.traverse(child=>{
    if(child.isMesh){child.castShadow=true;child.receiveShadow=true;}
@@ -852,6 +858,7 @@ function createObject(type){
  object.userData.isDecoration=true;
 
  object.position.set(0,size/2,25);
+ object.userData.displayColor=document.querySelector('#newMaterial').value;
 
  root.add(object);
  selectObject(object);
@@ -1044,16 +1051,14 @@ function disposeObject(object){
  });
 }
 
-function createBeam(parent,a,b,width,depth,mat){
+function createBeam(parent,a,b,width,depth,mat,shape="square"){
  const start=new THREE.Vector3(...a);
  const end=new THREE.Vector3(...b);
  const direction=new THREE.Vector3().subVectors(end,start);
  const length=direction.length();
 
- const mesh=new THREE.Mesh(
-  new THREE.BoxGeometry(width,length,depth),
-  mat
- );
+ const geometry=shape==="round"?new THREE.CylinderGeometry(width/2,width/2,length,24):new THREE.BoxGeometry(width,length,depth);
+ const mesh=new THREE.Mesh(geometry,mat);
 
  mesh.position.copy(start).add(end).multiplyScalar(.5);
  mesh.quaternion.setFromUnitVectors(
@@ -1086,28 +1091,29 @@ function makeFrame(){
   document.querySelector('#panelH').value
  )||1500);
 
- const metal=material(0x30373b);
-
- const post=80;
- const rail=50;
+ const metal=material(colors[document.querySelector("#newMaterial").value]||colors.dark);
+ const post=Math.max(20,Math.min(200,Number(document.querySelector("#postSize").value)||80));
+ const rail=Math.max(15,Math.min(120,Number(document.querySelector("#railSize").value)||50));
+ const postShape=document.querySelector("#postShape").value;
+ const railShape=document.querySelector("#railShape").value;
 
  // Стойки
  createBeam(frame,
-  [-w/2,0,0],[-w/2,h,0],post,post,metal);
+  [-w/2,0,0],[-w/2,h,0],post,post,metal,postShape);
 
  createBeam(frame,
-  [w/2,0,0],[w/2,h,0],post,post,metal);
+  [w/2,0,0],[w/2,h,0],post,post,metal,postShape);
 
  // Верхняя и нижняя перекладины
  createBeam(frame,
   [-w/2+post/2,h-post/2,0],
   [w/2-post/2,h-post/2,0],
-  rail,post,metal);
+  rail,rail,metal,railShape);
 
  createBeam(frame,
   [-w/2+post/2,post/2,0],
   [w/2-post/2,post/2,0],
-  rail,post,metal);
+  rail,rail,metal,railShape);
 
  // Автоматическое вертикальное заполнение
  const shape=document.querySelector('#barShape').value;
@@ -1139,6 +1145,7 @@ function makeFrame(){
      barSize/2,barSize/2,barLength,24
     );
     const bar=new THREE.Mesh(geometry,metal);
+    bar.userData.isSelectablePart=true;bar.name='Круглый пруток';
     bar.position.set(x,(bottom+top)/2,0);
     bar.castShadow=true;
     bar.receiveShadow=true;
@@ -1148,6 +1155,8 @@ function makeFrame(){
      bars,[x,bottom,0],[x,top,0],
      barSize,barSize,metal
     );
+    bars.children[bars.children.length-1].userData.isSelectablePart=true;
+    bars.children[bars.children.length-1].name='Квадратный пруток';
    }
   }
  }
@@ -1162,9 +1171,18 @@ function makeFrame(){
  updateProperties();
 }
 
-document.querySelector('#makeFrame').addEventListener(
- 'click',makeFrame
-);
+document.querySelector('#makeFrame').addEventListener('click',makeFrame);
+document.querySelector('#removeBars').addEventListener('click',()=>{
+ if(!frame)return;
+ const bars=frame.children.find(child=>child.userData.isInfill);
+ if(bars){frame.remove(bars);disposeObject(bars);frame.userData.infillCount=0;}
+});
+document.querySelector('#restoreBars').addEventListener('click',makeFrame);
+document.querySelector('#newMaterial').addEventListener('change',()=>{
+ if(!frame)return;
+ const hex=colors[document.querySelector('#newMaterial').value]||colors.dark;
+ frame.traverse(child=>{if(!child.isMesh||!child.material)return;const ms=Array.isArray(child.material)?child.material:[child.material];ms.forEach(m=>{if(m.color)m.color.setHex(hex);});});
+});
 
 // ==========================================
 // ВЫБОР ЭЛЕМЕНТА
@@ -1202,6 +1220,7 @@ function updateProperties(){
  document.querySelector('#scaleX').value=selected.scale.x.toFixed(2);
  document.querySelector('#scaleY').value=selected.scale.y.toFixed(2);
  document.querySelector('#scaleZ').value=selected.scale.z.toFixed(2);
+ document.querySelector('#objectMaterial').value=selected.userData.displayColor||'dark';
 }
 
 function applyProperties(){
@@ -1241,20 +1260,22 @@ function applyProperties(){
 // КОПИРОВАНИЕ И УДАЛЕНИЕ
 // ==========================================
 
-document.querySelector('#duplicate').addEventListener(
- 'click',()=>{
-  if(!selected)return;
-
-  const copy=selected.clone(true);
-
-  copy.position.x+=100;
-  copy.position.y+=100;
-
-  root.add(copy);
-  selectObject(copy);
-  updateProperties();
- }
-);
+function cloneIndependent(source){
+ const copy=source.clone(true);
+ copy.traverse(child=>{
+  if(child.geometry)child.geometry=child.geometry.clone();
+  if(child.material)child.material=Array.isArray(child.material)?child.material.map(m=>m.clone()):child.material.clone();
+ });
+ return copy;
+}
+document.querySelector('#duplicate').addEventListener('click',()=>{
+ if(!selected)return;
+ const copy=cloneIndependent(selected);
+ copy.position.x+=100;copy.position.y+=100;
+ selected.parent.add(copy);
+ selectObject(copy);
+ updateProperties();
+});
 
 document.querySelector('#mirror').addEventListener(
  'click',()=>{
@@ -1269,7 +1290,7 @@ document.querySelector('#delete').addEventListener(
  'click',()=>{
   if(!selected)return;
 
-  root.remove(selected);
+  selected.parent.remove(selected);
   disposeObject(selected);
   selectObject(null);
  }
@@ -1287,32 +1308,17 @@ document.querySelector('#raise').addEventListener(
 // ЦВЕТ ВЫБРАННОГО ОБЪЕКТА
 // ==========================================
 
-document.querySelector('#color').addEventListener(
- 'input',event=>{
-  if(!selected)return;
-
-  const color=new THREE.Color(event.target.value);
-
-  selected.traverse(child=>{
-   if(!child.isMesh||!child.material)return;
-
-   // Отделяем материалы этого экземпляра от материалов копий/исходных объектов
-   // только один раз, чтобы не создавать новые материалы при каждом движении color picker.
-   if(!child.userData.colorEditableMaterials){
-    child.material=Array.isArray(child.material)
-     ? child.material.map(material=>material.clone())
-     : child.material.clone();
-    child.userData.colorEditableMaterials=true;
-   }
-
-   const materials=Array.isArray(child.material)?child.material:[child.material];
-   materials.forEach(material=>{
-    if(material.color)material.color.copy(color);
-    material.needsUpdate=true;
-   });
-  });
- }
-);
+document.querySelector('#objectMaterial').addEventListener('change',event=>{
+ if(!selected)return;
+ const key=event.target.value,hex=colors[key]||colors.dark;
+ selected.traverse(child=>{
+  if(!child.isMesh||!child.material)return;
+  if(!child.userData.colorEditableMaterials){child.material=Array.isArray(child.material)?child.material.map(m=>m.clone()):child.material.clone();child.userData.colorEditableMaterials=true;}
+  const ms=Array.isArray(child.material)?child.material:[child.material];
+  ms.forEach(m=>{if(m.color)m.color.setHex(hex);m.needsUpdate=true;});
+ });
+ selected.userData.displayColor=key;
+});
 
 // ==========================================
 // ВЫБОР МЫШЬЮ
@@ -1345,9 +1351,8 @@ canvas.addEventListener('pointerdown',event=>{
   object=object.parent;
  }
 
- if(object.parent===root){
-  selectObject(object);
- }
+ while(object.parent&&object.parent!==root&&!object.userData.isSelectablePart)object=object.parent;
+ if(object.parent===root||object.userData.isSelectablePart)selectObject(object);
 });
 
 // ==========================================
