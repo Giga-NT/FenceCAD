@@ -124,6 +124,8 @@ aside{min-width:0;overscroll-behavior:contain}
  aside{padding-top:8px}
  .accordionGroup>summary{min-height:38px;padding-top:7px;padding-bottom:7px}
 }
+ 
+.selectionTools{margin:10px 0;padding:10px;background:#29343c;border:1px solid #53616a;border-radius:8px}.selectionStatus{font-size:12px;font-weight:bold;color:#55d98a;margin-bottom:8px}.selectionStatus.locked{color:#ff6969}.selectionTools .row{display:grid;grid-template-columns:1fr 1fr;gap:7px}.selectionTools button{min-height:42px;font-size:12px;touch-action:manipulation}.selectionTools button.active{background:#285b42;border-color:#55d98a}.selectionTools button.locked{background:#642f32;border-color:#ff6969}.selectionHelp{font-size:11px;line-height:1.4;color:#b8c2c9;margin-top:7px}@media(max-width:700px){#propertiesPanel input,#propertiesPanel select,#propertiesPanel button{min-height:42px;font-size:16px}.selectionTools .row{grid-template-columns:1fr}}
 </style>
 
 <!-- ВАЖНО: карта импортов должна стоять ДО module script -->
@@ -242,9 +244,8 @@ aside{min-width:0;overscroll-behavior:contain}
 <aside id="propertiesPanel">
 <h3>Свойства элемента</h3>
 
-<div id="selection" class="empty">
-Выбери элемент в сцене.
-</div>
+<div id="selection" class="empty">Выбери элемент в сцене.</div>
+<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><div class="selectionHelp">Обычный жест вращает камеру. Для перетаскивания включи режим перемещения.</div></div>
 
 <div id="props" style="display:none">
 
@@ -930,6 +931,8 @@ const catalog={
 // ==========================================
 
 let selected=null;
+let selectedHelper=null;
+let moveMode=false;
 let activeTab='scroll';
 let frame=null;
 let showGrid=true;
@@ -1344,38 +1347,40 @@ document.querySelector('#newMaterial').addEventListener('change',()=>{
 // ВЫБОР ЭЛЕМЕНТА
 // ==========================================
 
-function selectObject(object){
- selected=object;
-
- const selection=document.querySelector('#selection');
- const props=document.querySelector('#props');
-
- if(!object){
-  selection.textContent='Выбери элемент в сцене.';
-  props.style.display='none';
-  return;
- }
-
- selection.textContent=object.name;
- props.style.display='block';
-
- updateProperties();
+function updateSelectionHelper(){
+ if(selectedHelper){scene.remove(selectedHelper);selectedHelper.geometry.dispose();selectedHelper=null;}
+ if(!selected)return;
+ selected.updateMatrixWorld(true);
+ selectedHelper=new THREE.BoxHelper(selected,selected.userData.locked?0xff4545:0x35e889);
+ selectedHelper.material.depthTest=false;selectedHelper.material.transparent=true;selectedHelper.material.opacity=1;selectedHelper.renderOrder=999;scene.add(selectedHelper);
 }
-
+function refreshSelectionTools(){
+ const tools=document.querySelector('#selectionTools'),status=document.querySelector('#selectionStatus'),lock=document.querySelector('#lockElement'),move=document.querySelector('#moveMode');
+ if(!selected){tools.style.display='none';return;}
+ tools.style.display='block';const locked=!!selected.userData.locked;
+ status.textContent=(locked?'ЗАКРЕПЛЕНО · ':'ВЫБРАНО · ')+selected.name;status.classList.toggle('locked',locked);
+ lock.textContent=locked?'Открепить':'Закрепить';lock.classList.toggle('locked',locked);
+ move.textContent=moveMode?'Режим перемещения: вкл.':'Режим перемещения: выкл.';move.classList.toggle('active',moveMode);move.disabled=locked;
+}
+function selectObject(object){
+ selected=object;const selection=document.querySelector('#selection'),props=document.querySelector('#props');
+ if(!object){selection.textContent='Выбери элемент в сцене.';props.style.display='none';refreshSelectionTools();updateSelectionHelper();return;}
+ selection.textContent='Выбран элемент: '+object.name;props.style.display='block';refreshSelectionTools();updateSelectionHelper();updateProperties();
+}
 function measureSelectedDimensions(){
  if(!selected)return new THREE.Vector3();
- const rotation=selected.rotation.clone();
- selected.rotation.set(0,0,0);
- selected.updateMatrixWorld(true);
- const bounds=new THREE.Box3().setFromObject(selected);
- const dimensions=bounds.getSize(new THREE.Vector3());
- selected.rotation.copy(rotation);
- selected.updateMatrixWorld(true);
- return dimensions;
+ selected.updateMatrixWorld(true);const inverse=selected.matrixWorld.clone().invert(),bounds=new THREE.Box3();
+ selected.traverse(child=>{
+  if(!child.isMesh||!child.geometry)return;
+  if(!child.geometry.boundingBox)child.geometry.computeBoundingBox();
+  bounds.union(child.geometry.boundingBox.clone().applyMatrix4(inverse.clone().multiply(child.matrixWorld)));
+ });
+ if(bounds.isEmpty())return new THREE.Vector3();
+ const size=bounds.getSize(new THREE.Vector3());
+ return new THREE.Vector3(size.x*Math.abs(selected.scale.x),size.y*Math.abs(selected.scale.y),size.z*Math.abs(selected.scale.z));
 }
-
 function setSelectedDimensions(target){
- if(!selected)return;
+ if(!selected||selected.userData.locked)return;
  const current=measureSelectedDimensions();
  const values=['x','y','z'];
  values.forEach(axis=>{
@@ -1385,7 +1390,7 @@ function setSelectedDimensions(target){
   }
  });
  selected.updateMatrixWorld(true);
- updateProperties();
+ updateProperties();updateSelectionHelper();
 }
 
 function updateProperties(){
@@ -1412,7 +1417,7 @@ function updateProperties(){
 }
 
 function applyProperties(){
- if(!selected)return;
+ if(!selected||selected.userData.locked)return;
 
  selected.name=document.querySelector('#objName').value;
 
@@ -1438,14 +1443,15 @@ function applyProperties(){
 
 ['dimX','dimY','dimZ'].forEach((id,index)=>{
  document.querySelector('#'+id).addEventListener('change',()=>{
-  const target=measureSelectedDimensions();
-  target[['x','y','z'][index]]=Number(document.querySelector('#'+id).value);
-  setSelectedDimensions(target);
+  if(!selected||selected.userData.locked)return;
+  const target=measureSelectedDimensions(),value=Number(document.querySelector('#'+id).value);
+  if(!Number.isFinite(value)||value<=0){updateProperties();return;}
+  target[['x','y','z'][index]]=value;setSelectedDimensions(target);
  });
 });
 
 document.querySelector('#fitToContour').addEventListener('click',()=>{
- if(!selected||!frame||selected===frame)return;
+ if(!selected||selected.userData.locked||!frame||selected===frame)return;
  const railH=frame.userData.railHeight||50;
  const bottom=railH,top=(frame.userData.height||1500)-railH;
  const targetHeight=top-bottom;
@@ -1479,7 +1485,7 @@ function cloneIndependent(source){
  return copy;
 }
 document.querySelector('#duplicate').addEventListener('click',()=>{
- if(!selected)return;
+ if(!selected||selected.userData.locked)return;
  const copy=cloneIndependent(selected);
  copy.position.x+=100;copy.position.y+=100;
  selected.parent.add(copy);
@@ -1489,7 +1495,7 @@ document.querySelector('#duplicate').addEventListener('click',()=>{
 
 document.querySelector('#mirror').addEventListener(
  'click',()=>{
-  if(!selected)return;
+  if(!selected||selected.userData.locked)return;
 
   selected.rotation.y+=Math.PI;
   updateProperties();
@@ -1498,7 +1504,7 @@ document.querySelector('#mirror').addEventListener(
 
 document.querySelector('#delete').addEventListener(
  'click',()=>{
-  if(!selected)return;
+  if(!selected||selected.userData.locked)return;
 
   selected.parent.remove(selected);
   disposeObject(selected);
@@ -1508,7 +1514,7 @@ document.querySelector('#delete').addEventListener(
 
 document.querySelector('#raise').addEventListener(
  'click',()=>{
-  if(!selected)return;
+  if(!selected||selected.userData.locked)return;
   selected.position.z+=25;
   updateProperties();
  }
@@ -1519,7 +1525,7 @@ document.querySelector('#raise').addEventListener(
 // ==========================================
 
 document.querySelector('#objectMaterial').addEventListener('change',event=>{
- if(!selected)return;
+ if(!selected||selected.userData.locked)return;
  const key=event.target.value,hex=colors[key]||colors.dark;
  selected.traverse(child=>{
   if(!child.isMesh||!child.material)return;
@@ -1531,96 +1537,28 @@ document.querySelector('#objectMaterial').addEventListener('change',event=>{
 });
 
 // ==========================================
-// ВЫБОР МЫШЬЮ
-// ==========================================
-
+// ВЫБОР И ПЕРЕМЕЩЕНИЕ: перетаскивание только в явном режиме
+function hitScene(event){
+ const rect=canvas.getBoundingClientRect();mouse.x=((event.clientX-rect.left)/rect.width)*2-1;mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);
+ const meshes=[];root.traverse(child=>{if(child.isMesh)meshes.push(child);});const hits=raycaster.intersectObjects(meshes,false);if(!hits.length)return null;
+ let object=hits[0].object;while(object.parent&&object.parent!==root&&!object.userData.isSelectablePart)object=object.parent;return object.parent===root||object.userData.isSelectablePart?object:null;
+}
+const dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0),dragPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3();let dragging=false,dragPointerId=null;
 canvas.addEventListener('pointerdown',event=>{
- const rect=canvas.getBoundingClientRect();
-
- mouse.x=((event.clientX-rect.left)/rect.width)*2-1;
- mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;
-
- raycaster.setFromCamera(mouse,camera);
-
- const meshes=[];
-
- root.traverse(child=>{
-  if(child.isMesh)meshes.push(child);
- });
-
- const hits=raycaster.intersectObjects(meshes,false);
-
- if(!hits.length){
-  selectObject(null);
-  return;
- }
-
- let object=hits[0].object;
-
- while(object.parent&&object.parent!==root){
-  object=object.parent;
- }
-
- while(object.parent&&object.parent!==root&&!object.userData.isSelectablePart)object=object.parent;
- if(object.parent===root||object.userData.isSelectablePart)selectObject(object);
+ if(event.target!==canvas)return;const hit=hitScene(event);if(!hit){selectObject(null);return;}selectObject(hit);
+ if(!moveMode||hit.userData.locked||(event.pointerType==='mouse'&&event.button!==0))return;
+ const rect=canvas.getBoundingClientRect();mouse.x=((event.clientX-rect.left)/rect.width)*2-1;mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);
+ if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){dragOffset.copy(hit.position).sub(dragPoint);dragging=true;dragPointerId=event.pointerId;controls.enabled=false;canvas.setPointerCapture?.(event.pointerId);event.preventDefault();}
 });
-
-// ==========================================
-// ПЕРЕМЕЩЕНИЕ ВЫБРАННОГО ОБЪЕКТА
-// ==========================================
-
-const dragPlane=new THREE.Plane(
- new THREE.Vector3(0,0,1),0
-);
-
-const dragPoint=new THREE.Vector3();
-let dragging=false;
-let dragOffset=new THREE.Vector3();
-
-canvas.addEventListener('pointerdown',event=>{
- if(!selected||event.button!==0)return;
-
- const rect=canvas.getBoundingClientRect();
-
- mouse.x=((event.clientX-rect.left)/rect.width)*2-1;
- mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;
-
- raycaster.setFromCamera(mouse,camera);
-
- if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){
-  dragOffset.copy(selected.position).sub(dragPoint);
-  dragging=true;
-  controls.enabled=false;
- }
-});
-
 window.addEventListener('pointermove',event=>{
- if(!dragging||!selected)return;
-
- const rect=canvas.getBoundingClientRect();
-
- mouse.x=((event.clientX-rect.left)/rect.width)*2-1;
- mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;
-
- raycaster.setFromCamera(mouse,camera);
-
- if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){
-  selected.position.copy(dragPoint).add(dragOffset);
-
-  // Привязка к сетке 10 мм
-  selected.position.x=Math.round(selected.position.x/10)*10;
-  selected.position.y=Math.round(selected.position.y/10)*10;
-
-  updateProperties();
- }
+ if(!dragging||!selected||selected.userData.locked||event.pointerId!==dragPointerId)return;
+ const rect=canvas.getBoundingClientRect();mouse.x=((event.clientX-rect.left)/rect.width)*2-1;mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);
+ if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){selected.position.copy(dragPoint).add(dragOffset);selected.position.x=Math.round(selected.position.x);selected.position.y=Math.round(selected.position.y);updateProperties();if(selectedHelper)selectedHelper.update();}
 });
-
-window.addEventListener('pointerup',()=>{
- dragging=false;
- controls.enabled=true;
-});
-
-// ==========================================
+function stopDragging(event){if(!dragging)return;if(event&&dragPointerId!==null&&canvas.hasPointerCapture?.(dragPointerId))canvas.releasePointerCapture(dragPointerId);dragging=false;dragPointerId=null;controls.enabled=true;}
+window.addEventListener('pointerup',stopDragging);window.addEventListener('pointercancel',stopDragging);
+document.querySelector('#lockElement').addEventListener('click',()=>{if(!selected)return;selected.userData.locked=!selected.userData.locked;if(selected.userData.locked)stopDragging();refreshSelectionTools();updateSelectionHelper();});
+document.querySelector('#moveMode').addEventListener('click',()=>{if(!selected||selected.userData.locked)return;moveMode=!moveMode;refreshSelectionTools();});
 // ВПИСАТЬ СЦЕНУ
 // ==========================================
 
@@ -1713,6 +1651,7 @@ resize();
 function animate(){
  requestAnimationFrame(animate);
  controls.update();
+ if(selectedHelper&&selected)selectedHelper.update();
  renderer.render(scene,camera);
 }
 
