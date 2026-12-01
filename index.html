@@ -69,6 +69,7 @@ aside:last-child{display:none}
 <button class="tab" data-tab="botanic">Растения</button>
 <button class="tab" data-tab="cast">Литьё</button>
 <button class="tab" data-tab="metal">Металл</button>
+<button class="tab" data-tab="imported">3D модели</button>
 </div>
 
 <div id="catalog" class="catalog"></div>
@@ -176,8 +177,12 @@ aside:last-child{display:none}
 </div>
 </div>
 
-<label>Масштаб</label>
-<input id="scale" type="number" step=".1" value="1">
+<label>Масштаб по осям</label>
+<div class="row">
+<div><label>X</label><input id="scaleX" type="number" step=".1" value="1"></div>
+<div><label>Y</label><input id="scaleY" type="number" step=".1" value="1"></div>
+<div><label>Z</label><input id="scaleZ" type="number" step=".1" value="1"></div>
+</div>
 
 <label>Цвет</label>
 <input id="color" type="color" value="#252a2d">
@@ -202,6 +207,7 @@ aside:last-child{display:none}
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 
 const canvas=document.querySelector('#view');
 const viewport=document.querySelector('#viewport');
@@ -740,6 +746,17 @@ const names={
 
 // Каталог
 const catalog={
+ imported:[
+  ['fbx_bl23','Баляcина BL23','Петергоф · FBX','./Baliasiny/bl23%20Petergof.FBX'],
+  ['fbx_bl24','Баляcина BL24','Петергоф · FBX','./Baliasiny/bl24%20Petergof.FBX'],
+  ['fbx_cartouche9','Картуш 9','Петергоф · FBX','./Kartushi/car9%20Petergof.FBX'],
+  ['fbx_rosette58','Розетка R58','Петергоф · FBX · 61 МБ','./Kartushi/r58%20Petergof.FBX'],
+  ['fbx_rosette105','Розетка R105','Петергоф · FBX','./Rozetki/105%20Petergof.FBX'],
+  ['fbx_rosette126','Розетка R126','Петергоф · FBX','./Rozetki/126%20Petergof.FBX'],
+  ['fbx_rosette81a','Розетка R81a','Петергоф · FBX','./Rozetki/81a%20Petergof.FBX'],
+  ['fbx_rosette','Розетка Петергоф','Петергоф · FBX','./Rozetki/Petergof.FBX'],
+  ['fbx_rosette27','Розетка R27','Петергоф · FBX','./Rozetki/r27%20Petergof.FBX']
+ ],
  scroll:[
   ['volute','Волюта','Классическая спираль'],
   ['double','Парная волюта','Симметричная композиция'],
@@ -778,6 +795,42 @@ let showGrid=true;
 const raycaster=new THREE.Raycaster();
 const mouse=new THREE.Vector2();
 
+function loadImportedModel(asset){
+ const loader=new FBXLoader();
+ const size=Math.max(20,Number(document.querySelector('#newSize').value)||420);
+ const button=[...document.querySelectorAll('#catalog .item')].find(b=>b.querySelector('b')?.textContent===asset.name);
+ if(button){button.disabled=true;button.querySelector('small').textContent='Загрузка модели…';}
+ loader.load(asset.path,object=>{
+  object.updateMatrixWorld(true);
+  let bounds=new THREE.Box3().setFromObject(object);
+  const dimensions=bounds.getSize(new THREE.Vector3());
+  const maxDimension=Math.max(dimensions.x,dimensions.y,dimensions.z);
+  if(!Number.isFinite(maxDimension)||maxDimension<=0){alert('Не удалось определить размеры FBX-модели.');return;}
+  const factor=size/maxDimension;
+  object.scale.setScalar(factor);
+  object.updateMatrixWorld(true);
+  bounds=new THREE.Box3().setFromObject(object);
+  const center=bounds.getCenter(new THREE.Vector3());
+  object.position.set(-center.x,-center.y+size/2,-center.z+25);
+  object.name=asset.name;
+  object.userData.type=asset.type;
+  object.userData.isDecoration=true;
+  object.userData.importedFBX=true;
+  object.userData.sourcePath=asset.path;
+  object.traverse(child=>{
+   if(child.isMesh){child.castShadow=true;child.receiveShadow=true;}
+  });
+  root.add(object);
+  selectObject(object);
+  updateProperties();
+  if(button){button.disabled=false;button.querySelector('small').textContent='Добавлено в сцену · FBX';}
+ },undefined,error=>{
+  console.error('FBX load error:',error);
+  alert('Не удалось загрузить '+asset.name+'. Проверь, что GitHub Pages уже опубликовал файлы.');
+  if(button){button.disabled=false;button.querySelector('small').textContent='Ошибка загрузки · повторить';}
+ });
+}
+
 function createObject(type){
  const size=Math.max(20,Number(
   document.querySelector('#newSize').value
@@ -806,6 +859,22 @@ function createObject(type){
 function renderCatalog(){
  const container=document.querySelector('#catalog');
  container.innerHTML='';
+
+ if(activeTab==='imported'){
+  catalog.imported.forEach(([type,name,description,path])=>{
+   const button=document.createElement('button');
+   button.className='item';
+   button.innerHTML=`<canvas width="150" height="75"></canvas><b>${name}</b><small>${description}</small>`;
+   button.addEventListener('click',()=>loadImportedModel({type,name,path}));
+   container.appendChild(button);
+   const ctx=button.querySelector('canvas').getContext('2d');
+   ctx.strokeStyle='#d9aa6c';ctx.fillStyle='#d9aa6c';ctx.lineWidth=2;
+   ctx.beginPath();ctx.arc(75,36,23,0,Math.PI*2);ctx.stroke();
+   ctx.beginPath();ctx.arc(75,36,14,0,Math.PI*2);ctx.stroke();
+   ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText('FBX / 3D',75,69);
+  });
+  return;
+ }
 
  catalog[activeTab].forEach(([type,name,description])=>{
   const button=document.createElement('button');
@@ -1126,8 +1195,9 @@ function updateProperties(){
  document.querySelector('#rot').value=
   THREE.MathUtils.radToDeg(selected.rotation.z).toFixed(1);
 
- document.querySelector('#scale').value=
-  selected.scale.x.toFixed(2);
+ document.querySelector('#scaleX').value=selected.scale.x.toFixed(2);
+ document.querySelector('#scaleY').value=selected.scale.y.toFixed(2);
+ document.querySelector('#scaleZ').value=selected.scale.z.toFixed(2);
 }
 
 function applyProperties(){
@@ -1145,15 +1215,14 @@ function applyProperties(){
   Number(document.querySelector('#rot').value)||0
  );
 
- const s=Math.max(.05,Number(
-  document.querySelector('#scale').value
- )||1);
-
- selected.scale.set(s,s,s);
+ const sx=Math.max(.01,Number(document.querySelector('#scaleX').value)||1);
+ const sy=Math.max(.01,Number(document.querySelector('#scaleY').value)||1);
+ const sz=Math.max(.01,Number(document.querySelector('#scaleZ').value)||1);
+ selected.scale.set(sx,sy,sz);
 }
 
 [
- 'objName','px','py','pz','rot','scale'
+ 'objName','px','py','pz','rot','scaleX','scaleY','scaleZ'
  ].forEach(id=>{
  document.querySelector('#'+id).addEventListener(
   'change',applyProperties
