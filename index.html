@@ -1145,6 +1145,17 @@ function findUploadedModel(object){
  while(current&&current!==root){if(current.userData?.isUploadedModel)return current;current=current.parent;}
  return null;
 }
+window.__FenceCADDebug=()=>{
+ const models=[];
+ root.traverse(node=>{
+  if(node.userData?.isUploadedModel){
+   const meshes=[];
+   node.traverse(child=>{if(child.isMesh)meshes.push({name:child.name||'(без имени)',uuid:child.uuid,visible:child.visible,geometry:child.geometry?.type});});
+   models.push({name:node.name,format:node.userData.importedFormat,sourceExtension:node.userData.sourceExtension,unitScale:node.userData.sourceUnitScale,children:node.children.length,meshes});
+  }
+ });
+ return {selected:selected?{name:selected.name,type:selected.type,isMesh:selected.isMesh,uuid:selected.uuid,parent:selected.parent?.name}:null,unitSelector:document.querySelector('#importUnits')?.value,models,rootChildren:root.children.map(x=>({name:x.name,type:x.type,isMesh:x.isMesh,uploaded:!!x.userData?.isUploadedModel}))};
+};
 document.querySelector('#importUnits').addEventListener('change',()=>{
  // Пересчитываем все уже загруженные пользовательские модели без повторного импорта.
  root.traverse(wrapper=>{
