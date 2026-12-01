@@ -106,8 +106,10 @@ aside:last-child{display:none}
 </button>
 
 <h3>Опоры и перекладины</h3>
-<div class="row"><div><label>Форма опор</label><select id="postShape"><option value="square">Квадратные</option><option value="round">Круглые</option></select></div><div><label>Сечение опор, мм</label><input id="postSize" type="number" min="20" max="200" value="80"></div></div>
-<div class="row"><div><label>Форма перекладин</label><select id="railShape"><option value="square">Прямоугольные</option><option value="round">Круглые</option></select></div><div><label>Сечение перекладин, мм</label><input id="railSize" type="number" min="15" max="120" value="50"></div></div>
+<div class="row"><div><label>Форма опор</label><select id="postShape"><option value="square">Квадратная</option><option value="rect">Прямоугольная</option><option value="round">Круглая</option></select></div></div>
+<div class="row"><div><label>Ширина опоры, мм</label><input id="postWidth" type="number" min="20" max="200" value="80"></div><div><label>Глубина / диаметр, мм</label><input id="postDepth" type="number" min="20" max="200" value="80"></div></div>
+<div class="row"><div><label>Форма перекладин</label><select id="railShape"><option value="square">Квадратная</option><option value="rect">Прямоугольная</option><option value="round">Круглая</option></select></div></div>
+<div class="row"><div><label>Высота профиля, мм</label><input id="railHeight" type="number" min="15" max="120" value="50"></div><div><label>Глубина / диаметр, мм</label><input id="railDepth" type="number" min="15" max="120" value="50"></div></div>
 <p class="note">Настройки применяются при создании или замене каркаса.</p>
 <h3>Вертикальное заполнение</h3>
 
@@ -1092,28 +1094,30 @@ function makeFrame(){
  )||1500);
 
  const metal=material(colors[document.querySelector("#newMaterial").value]||colors.dark);
- const post=Math.max(20,Math.min(200,Number(document.querySelector("#postSize").value)||80));
- const rail=Math.max(15,Math.min(120,Number(document.querySelector("#railSize").value)||50));
+ const postW=Math.max(20,Math.min(200,Number(document.querySelector("#postWidth").value)||80));
+ const postD=Math.max(20,Math.min(200,Number(document.querySelector("#postDepth").value)||80));
+ const railH=Math.max(15,Math.min(120,Number(document.querySelector("#railHeight").value)||50));
+ const railD=Math.max(15,Math.min(120,Number(document.querySelector("#railDepth").value)||50));
  const postShape=document.querySelector("#postShape").value;
  const railShape=document.querySelector("#railShape").value;
 
  // Стойки
  createBeam(frame,
-  [-w/2,0,0],[-w/2,h,0],post,post,metal,postShape);
+  [-w/2,0,0],[-w/2,h,0],postW,postD,metal,postShape);
 
  createBeam(frame,
-  [w/2,0,0],[w/2,h,0],post,post,metal,postShape);
+  [w/2,0,0],[w/2,h,0],postW,postD,metal,postShape);
 
  // Верхняя и нижняя перекладины
  createBeam(frame,
-  [-w/2+post/2,h-post/2,0],
-  [w/2-post/2,h-post/2,0],
-  rail,rail,metal,railShape);
+  [-w/2+postW/2,h-railH/2,0],
+  [w/2-postW/2,h-railH/2,0],
+  railH,railD,metal,railShape);
 
  createBeam(frame,
-  [-w/2+post/2,post/2,0],
-  [w/2-post/2,post/2,0],
-  rail,rail,metal,railShape);
+  [-w/2+postW/2,railH/2,0],
+  [w/2-postW/2,railH/2,0],
+  railH,railD,metal,railShape);
 
  // Автоматическое вертикальное заполнение
  const shape=document.querySelector('#barShape').value;
@@ -1124,12 +1128,12 @@ function makeFrame(){
   document.querySelector('#barSpacing').value
  )||120));
 
- const clearWidth=Math.max(0,w-2*post);
+ const clearWidth=Math.max(0,w-postW);
  const barCount=Math.max(0,Math.ceil(clearWidth/maxPitch)-1);
  const pitch=barCount>0?clearWidth/(barCount+1):0;
 
- const bottom=post;
- const top=h-post;
+ const bottom=railH;
+ const top=h-railH;
  const barLength=top-bottom;
 
  const bars=new THREE.Group();
@@ -1138,7 +1142,7 @@ function makeFrame(){
 
  if(barLength>0){
   for(let i=1;i<=barCount;i++){
-   const x=-w/2+post+i*pitch;
+   const x=-w/2+postW/2+i*pitch;
 
    if(shape==='round'){
     const geometry=new THREE.CylinderGeometry(
