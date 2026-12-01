@@ -29,7 +29,7 @@ button:hover{border-color:#d9aa6c}
 #importTools input,#importTools select{font-size:11px;padding:7px}
 .catalogHeading{grid-column:1/-1;color:#d9aa6c;font-size:10px;text-transform:uppercase;letter-spacing:1px;padding:5px 2px 0;border-top:1px solid #414a51;margin-top:3px}
 .item{padding:7px;text-align:left;background:#293139}
-.item canvas{width:100%;height:75px;display:block;background:#39434a}
+.item canvas{width:100%;height:92px;display:block;background:#39434a;border-radius:3px;object-fit:contain}.item:disabled{opacity:.8}.item small{display:block;min-height:22px;line-height:1.35}.catalogHeading{position:sticky;top:0;z-index:2;background:#20262c;padding:8px 3px 6px}
 .item b{font-size:11px;display:block;margin-top:5px}
 .item small{font-size:9px;color:#aab3b9}
 label{display:block;color:#aab3b9;font-size:11px;margin:10px 0 4px}
@@ -161,7 +161,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <div id="importTools">
  <input id="modelSearch" type="search" placeholder="Поиск модели по названию…">
  <select id="modelCategory"><option value="all">Все категории</option><option value="balusters">Балясины</option><option value="finials">Пики и навершия</option><option value="rosettes">Розетки</option><option value="cartouches">Картуши</option><option value="ornaments">Орнаменты и соединители</option><option value="sections">Секции ограждения</option><option value="gates">Калитки и ворота</option><option value="posts">Стойки и опоры</option></select>
- <select id="modelSort"><option value="name">Сортировка: по названию А–Я</option><option value="nameDesc">По названию Я–А</option><option value="category">По категориям</option></select>
+ <select id="modelSort"><option value="name">Сортировка: по названию А–Я</option><option value="nameDesc">По названию Я–А</option><option value="category" selected>По категориям</option></select>
 </div>
 <div id="catalog" class="catalog"></div>
 
@@ -1024,6 +1024,52 @@ function createObject(type){
  return object;
 }
 
+const previewJobs=[];
+let previewBusy=false,previewRenderer=null,previewScene=null,previewCamera=null;
+function ensurePreviewRenderer(){
+ if(previewRenderer)return;
+ const surface=document.createElement('canvas');
+ previewRenderer=new THREE.WebGLRenderer({canvas:surface,antialias:true,alpha:false,preserveDrawingBuffer:true});
+ previewRenderer.setPixelRatio(1);previewRenderer.setSize(180,100,false);previewRenderer.outputColorSpace=THREE.SRGBColorSpace;
+ previewScene=new THREE.Scene();previewScene.background=new THREE.Color('#39434a');
+ previewScene.add(new THREE.HemisphereLight(0xffffff,0x55515a,2.1));
+ const key=new THREE.DirectionalLight(0xffe0b8,2.6);key.position.set(-3,5,6);previewScene.add(key);
+ const fillLight=new THREE.DirectionalLight(0xa9c8e8,1.2);fillLight.position.set(4,2,-4);previewScene.add(fillLight);
+ previewCamera=new THREE.PerspectiveCamera(32,1.8,.01,100000);
+}
+function paintPreviewPlaceholder(canvas,label){
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#39434a';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#d9aa6c';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText(label,canvas.width/2,canvas.height/2);
+}
+function queueModelPreview(canvas,asset){
+ paintPreviewPlaceholder(canvas,'Загрузка 3D-превью…');
+ if(!('IntersectionObserver' in window)){previewJobs.push({canvas,asset});processPreviewQueue();return;}
+ const observer=new IntersectionObserver(entries=>{
+  if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();previewJobs.push({canvas,asset});processPreviewQueue();}
+ },{root:document.querySelector('#libraryPanel'),rootMargin:'180px'});
+ observer.observe(canvas);
+}
+function processPreviewQueue(){
+ if(previewBusy||!previewJobs.length)return;
+ const job=previewJobs.shift();if(!job.canvas.isConnected){processPreviewQueue();return;}
+ previewBusy=true;ensurePreviewRenderer();
+ const isGLB=job.asset.path.toLowerCase().split('?')[0].endsWith('.glb');
+ const loader=isGLB?new GLTFLoader():new FBXLoader();
+ loader.load(job.asset.path,source=>{
+  const object=source.scene||source;object.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(object),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  const maxDim=Math.max(size.x,size.y,size.z,1);object.position.sub(center);object.rotation.y=-.42;object.updateMatrixWorld(true);
+  previewScene.add(object);
+  const distance=maxDim*2.35;previewCamera.position.set(distance*.85,distance*.62,distance*1.55);previewCamera.near=Math.max(.01,distance/1000);previewCamera.far=distance*20;previewCamera.lookAt(0,0,0);previewCamera.updateProjectionMatrix();
+  previewRenderer.render(previewScene,previewCamera);
+  if(job.canvas.isConnected){const ctx=job.canvas.getContext('2d');ctx.clearRect(0,0,job.canvas.width,job.canvas.height);ctx.drawImage(previewRenderer.domElement,0,0,job.canvas.width,job.canvas.height);}
+  previewScene.remove(object);disposePreview(object);
+  previewBusy=false;processPreviewQueue();
+ },undefined,error=>{
+  console.warn('Preview load failed:',job.asset.name,error);if(job.canvas.isConnected)paintPreviewPlaceholder(job.canvas,'Превью недоступно');previewBusy=false;processPreviewQueue();
+ });
+}
+function disposePreview(object){object.traverse(child=>{if(child.geometry)child.geometry.dispose();if(child.material){const list=Array.isArray(child.material)?child.material:[child.material];list.forEach(m=>m.dispose());}});}
+
 function renderCatalog(){
  const container=document.querySelector('#catalog');
  container.innerHTML='';
@@ -1032,24 +1078,17 @@ function renderCatalog(){
   const query=(document.querySelector('#modelSearch').value||'').trim().toLocaleLowerCase('ru');
   const category=document.querySelector('#modelCategory').value;
   const sort=document.querySelector('#modelSort').value;
-  const categoryNames={balusters:'Балясины',finials:'Пики и навершия',rosettes:'Розетки',cartouches:'Картуши',ornaments:'Орнаменты и соединители',sections:'Секции ограждения',gates:'Калитки и ворота',posts:'Стойки и опоры'};
+  const categoryNames={balusters:'Балясины',finials:'Пики и навершия',rosettes:'Розетки и литые детали',cartouches:'Картуши',ornaments:'Орнаменты и решётки',sections:'Секции ограждения',gates:'Калитки и ворота',posts:'Стойки и опоры'};
+  const categoryOrder=['sections','gates','posts','balusters','finials','rosettes','cartouches','ornaments'];
   const items=catalog.imported.filter(item=>(category==='all'||item[4]===category)&&(!query||(item[1]+' '+item[2]).toLocaleLowerCase('ru').includes(query)));
-  items.sort((a,b)=>sort==='nameDesc'?b[1].localeCompare(a[1],'ru'):sort==='category'?(a[4]||'').localeCompare(b[4]||'')||a[1].localeCompare(b[1],'ru'):a[1].localeCompare(b[1],'ru'));
+  items.sort((a,b)=>sort==='nameDesc'?b[1].localeCompare(a[1],'ru'):sort==='category'?(categoryOrder.indexOf(a[4])-categoryOrder.indexOf(b[4]))||a[1].localeCompare(b[1],'ru'):a[1].localeCompare(b[1],'ru'));
   let previousCategory='';
   items.forEach(([type,name,description,path,group])=>{
-   if(sort==='category'&&group!==previousCategory){
-    const heading=document.createElement('div');heading.className='catalogHeading';heading.textContent=categoryNames[group]||'Прочее';container.appendChild(heading);previousCategory=group;
-   }
-   const button=document.createElement('button');
-   button.className='item';
-   button.innerHTML=`<canvas width="150" height="75"></canvas><b>${name}</b><small>${description}</small>`;
-   button.addEventListener('click',()=>loadImportedModel({type,name,path}));
-   container.appendChild(button);
-   const ctx=button.querySelector('canvas').getContext('2d');
-   ctx.strokeStyle='#d9aa6c';ctx.fillStyle='#d9aa6c';ctx.lineWidth=2;
-   ctx.beginPath();ctx.arc(75,36,23,0,Math.PI*2);ctx.stroke();
-   ctx.beginPath();ctx.arc(75,36,14,0,Math.PI*2);ctx.stroke();
-   ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText(path.toLowerCase().endsWith('.glb')?'GLB':'FBX',75,69);
+   if(group!==previousCategory){const heading=document.createElement('div');heading.className='catalogHeading';heading.textContent=(categoryNames[group]||'Прочее')+' · '+items.filter(item=>item[4]===group).length;container.appendChild(heading);previousCategory=group;}
+   const button=document.createElement('button');button.className='item';
+   button.innerHTML=`<canvas width="180" height="100"></canvas><b>${name}</b><small>${description} · ${path.toLowerCase().endsWith('.glb')?'GLB':'FBX'}</small>`;
+   button.addEventListener('click',()=>loadImportedModel({type,name,path}));container.appendChild(button);
+   queueModelPreview(button.querySelector('canvas'),{type,name,path});
   });
   if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Ничего не найдено. Измени запрос или категорию.';container.appendChild(empty);}
   return;
