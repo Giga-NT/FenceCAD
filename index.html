@@ -1915,16 +1915,13 @@ async function openProjectFile(file){
    const materialSelect=document.querySelector('#newMaterial');
    if(materialSelect)materialSelect.dispatchEvent(new Event('change',{bubbles:true}));
   }
-  if(project.camera?.position?.length===3){
+  if(project.camera?.position?.length===3&&project.camera?.target?.length===3){
    camera.position.fromArray(project.camera.position);
-  }
-  if(project.camera?.target?.length===3){
    controls.target.fromArray(project.camera.target);
+   controls.update();
   }else{
-   controls.target.set(0,700,0);
+   fitScene();
   }
-  controls.update();
-  fitScene();
   alert('Проект открыт. Все объекты доступны для дальнейшего редактирования.');
  }catch(error){
   console.error('Project open error:',error);
