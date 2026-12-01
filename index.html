@@ -104,6 +104,24 @@ aside:last-child{display:none}
 Создать / заменить каркас
 </button>
 
+<h3>Вертикальное заполнение</h3>
+
+<label>Форма прутка</label>
+<select id="barShape">
+<option value="square">Квадрат</option>
+<option value="round">Круг</option>
+</select>
+
+<label>Размер сечения, мм</label>
+<input id="barSize" type="number" min="6" max="40" value="16">
+
+<label>Максимальный шаг по осям, мм</label>
+<input id="barSpacing" type="number" min="40" max="400" value="120">
+
+<p class="note">
+Прутки автоматически распределяются равномерно между стойками.
+</p>
+
 <p class="note">
 Декоративные детали добавляются в сцену как отдельные объекты.
 Размеры задаются в миллиметрах.
@@ -1067,6 +1085,53 @@ function makeFrame(){
   [-w/2+post/2,post/2,0],
   [w/2-post/2,post/2,0],
   rail,post,metal);
+
+ // Автоматическое вертикальное заполнение
+ const shape=document.querySelector('#barShape').value;
+ const barSize=Math.max(6,Math.min(40,Number(
+  document.querySelector('#barSize').value
+ )||16));
+ const maxPitch=Math.max(40,Math.min(400,Number(
+  document.querySelector('#barSpacing').value
+ )||120));
+
+ const clearWidth=Math.max(0,w-2*post);
+ const barCount=Math.max(0,Math.ceil(clearWidth/maxPitch)-1);
+ const pitch=barCount>0?clearWidth/(barCount+1):0;
+
+ const bottom=post;
+ const top=h-post;
+ const barLength=top-bottom;
+
+ const bars=new THREE.Group();
+ bars.name='Вертикальные прутья';
+ bars.userData.isInfill=true;
+
+ if(barLength>0){
+  for(let i=1;i<=barCount;i++){
+   const x=-w/2+post+i*pitch;
+
+   if(shape==='round'){
+    const geometry=new THREE.CylinderGeometry(
+     barSize/2,barSize/2,barLength,24
+    );
+    const bar=new THREE.Mesh(geometry,metal);
+    bar.position.set(x,(bottom+top)/2,0);
+    bar.castShadow=true;
+    bar.receiveShadow=true;
+    bars.add(bar);
+   }else{
+    createBeam(
+     bars,[x,bottom,0],[x,top,0],
+     barSize,barSize,metal
+    );
+   }
+  }
+ }
+
+ frame.add(bars);
+ frame.userData.infillCount=barCount;
+ frame.userData.infillPitch=barCount>0?pitch:null;
 
  root.add(frame);
 
