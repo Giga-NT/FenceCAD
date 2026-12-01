@@ -399,126 +399,71 @@ function makeDoubleVolute(size,t,mat){
  return g;
 }
 
-// Объёмный лист с центральной прожилкой
+// Лист с выразительным силуэтом, рельефной центральной жилкой и боковыми прожилками
 function makeLeaf(size,t,mat){
  const g=new THREE.Group();
-
+ const w=size*.27, h=size*.62;
  const outline=[
-  [0,0],[size*.10,size*.13],
-  [size*.13,size*.31],[size*.08,size*.49],
-  [0,size*.58],[-size*.08,size*.49],
-  [-size*.13,size*.31],[-size*.10,size*.13]
+  [0,-h*.5],[w*.48,-h*.30],[w*.50,-h*.08],
+  [w*.34,h*.12],[w*.22,h*.34],[0,h*.5],
+  [-w*.22,h*.34],[-w*.34,h*.12],[-w*.50,-h*.08],
+  [-w*.48,-h*.30]
  ];
-
- extrude(g,outline,t*.55,mat,Math.max(1,t*.16));
-
- tube(g,[
-  [0,0,t*.3],
-  [0,size*.18,t*.5],
-  [0,size*.36,t*.5],
-  [0,size*.58,t*.3]
- ],Math.max(1,t*.09),material(0xb69b75));
-
- for(let i=1;i<=3;i++){
-  const y=size*.13*i;
-  const x=size*.075;
-  tube(g,[
-   [0,y,t*.35],
-   [x*.7,y+size*.055,t*.42],
-   [x,y+size*.09,t*.35]
-  ],Math.max(.8,t*.055),material(0x9b805c));
-
-  tube(g,[
-   [0,y,t*.35],
-   [-x*.7,y+size*.055,t*.42],
-   [-x,y+size*.09,t*.35]
-  ],Math.max(.8,t*.055),material(0x9b805c));
+ extrude(g,outline,t*.8,mat,Math.max(1,t*.22));
+ const veinMat=material(0xb69b75);
+ tube(g,[[0,-h*.46,t*.48],[0,-h*.18,t*.62],[0,h*.12,t*.62],[0,h*.5,t*.48]],Math.max(1,t*.11),veinMat);
+ for(let i=0;i<4;i++){
+  const u=.12+i*.17, y=-h*.38+u*h;
+  const sideWidth=w*(.28+.58*Math.sin(u*Math.PI));
+  for(const side of [-1,1]){
+   tube(g,[[0,y,t*.52],[side*sideWidth*.55,y+h*.055,t*.60],[side*sideWidth,y+h*.12,t*.48]],Math.max(.7,t*.052),veinMat);
+  }
  }
-
  return g;
 }
 
-// Акантовый лист с волнистым краем
+// Акант с несколькими лопастями, подкрученными кончиками и рельефными жилами
 function makeAcanthus(size,t,mat){
  const g=new THREE.Group();
- const points=[];
-
- for(let i=0;i<=100;i++){
-  const u=i/100;
-  const y=(u-.5)*size;
-  const width=size*.22*Math.sin(Math.PI*u);
-  const wave=1+Math.sin(u*Math.PI*8)*.16;
-  points.push([width*wave,y]);
- }
-
+ const w=size*.34, h=size;
  const outline=[
-  [0,-size*.5],
-  [size*.08,-size*.32],
-  [size*.20,-size*.20],
-  [size*.13,-size*.08],
-  [size*.24,size*.06],
-  [size*.13,size*.19],
-  [size*.19,size*.32],
-  [0,size*.5],
-  [-size*.19,size*.32],
-  [-size*.13,size*.19],
-  [-size*.24,size*.06],
-  [-size*.13,-size*.08],
-  [-size*.20,-size*.20],
-  [-size*.08,-size*.32]
+  [0,-h*.50],[w*.28,-h*.38],[w*.62,-h*.31],[w*.40,-h*.19],
+  [w*.76,-h*.08],[w*.48,h*.02],[w*.68,h*.15],[w*.35,h*.18],
+  [w*.43,h*.34],[w*.16,h*.31],[0,h*.50],
+  [-w*.16,h*.31],[-w*.43,h*.34],[-w*.35,h*.18],
+  [-w*.68,h*.15],[-w*.48,h*.02],[-w*.76,-h*.08],
+  [-w*.40,-h*.19],[-w*.62,-h*.31],[-w*.28,-h*.38]
  ];
-
- extrude(g,outline,t*.8,mat,Math.max(1,t*.18));
-
- tube(g,[
-  [0,-size*.46,t*.5],
-  [0,-size*.20,t*.65],
-  [0,size*.05,t*.65],
-  [0,size*.28,t*.65],
-  [0,size*.46,t*.5]
- ],t*.12,material(0xb69b75));
-
+ extrude(g,outline,t,mat,Math.max(1,t*.2));
+ const veinMat=material(0xb69b75);
+ tube(g,[[0,-h*.45,t*.58],[0,-h*.18,t*.72],[0,h*.12,t*.72],[0,h*.47,t*.58]],t*.105,veinMat);
  for(let i=0;i<4;i++){
-  const y=-size*.29+i*size*.15;
-  const w=size*.15;
-
-  tube(g,[
-   [0,y,t*.55],
-   [w*.5,y+size*.04,t*.6],
-   [w,y+size*.07,t*.5]
-  ],t*.065,material(0x9b805c));
-
-  tube(g,[
-   [0,y,t*.55],
-   [-w*.5,y+size*.04,t*.6],
-   [-w,y+size*.07,t*.5]
-  ],t*.065,material(0x9b805c));
+  const y=-h*.29+i*h*.17, span=w*(.38+i*.09);
+  for(const side of [-1,1]){
+   tube(g,[[0,y,t*.62],[side*span*.55,y+h*.055,t*.70],[side*span,y+h*.10,t*.58]],t*.055,veinMat);
+  }
  }
-
+ // Небольшие завитки на нижних лопастях подчёркивают кованую пластику
+ for(const side of [-1,1]){
+  tube(g,[[side*w*.48,-h*.18,t*.55],[side*w*.68,-h*.12,t*.58],[side*w*.62,-h*.04,t*.58]],t*.10,mat);
+ }
  return g;
 }
 
-// Симметричная композиция из акантовых листьев
+// Парный акант: два раскрытых листа и центральная связка
 function makeAcanthusPair(size,t,mat){
  const g=new THREE.Group();
-
- const a=makeAcanthus(size*.72,t,mat);
- a.position.set(-size*.13,-size*.08,0);
- a.rotation.z=-.42;
- g.add(a);
-
- const b=makeAcanthus(size*.72,t,mat);
- b.position.set(size*.13,-size*.08,0);
- b.rotation.z=.42;
- b.scale.x=-1;
- g.add(b);
-
- tube(g,[
-  [-size*.25,-size*.42,0],
-  [0,-size*.30,0],
-  [size*.25,-size*.42,0]
- ],t*.55,mat);
-
+ const left=makeAcanthus(size*.78,t,mat);
+ left.position.set(-size*.17,-size*.02,0);
+ left.rotation.z=-.34;
+ g.add(left);
+ const right=makeAcanthus(size*.78,t,mat);
+ right.position.set(size*.17,-size*.02,0);
+ right.rotation.z=.34;
+ right.scale.x=-1;
+ g.add(right);
+ tube(g,[[-size*.28,-size*.43,0],[0,-size*.34,t*.2],[size*.28,-size*.43,0]],t*.62,mat);
+ addSphere(g,0,-size*.34,t*.5,t*.85,mat,.7);
  return g;
 }
 
@@ -630,44 +575,34 @@ function makeSpear(size,t,mat){
  return g;
 }
 
-// Растительная лоза с ягодами
+// Непрерывная лоза с чередующимися листьями и ягодными гроздьями
 function makeVine(size,t,mat){
  const g=new THREE.Group();
  const points=[];
-
- for(let i=0;i<=100;i++){
-  const u=i/100;
-  points.push([
-   Math.sin(u*Math.PI*3)*size*.20,
-   (u-.5)*size,
-   0
-  ]);
+ for(let i=0;i<=120;i++){
+  const u=i/120;
+  points.push([Math.sin(u*Math.PI*3.2)*size*.19,(u-.5)*size,Math.sin(u*Math.PI*6.4)*t*.22]);
  }
-
- tube(g,points,t*.55,mat);
-
- for(let i=0;i<5;i++){
-  const u=i/4;
-  const x=Math.sin(u*Math.PI*3)*size*.20;
+ tube(g,points,t*.62,mat);
+ for(let i=0;i<6;i++){
+  const u=(i+.35)/6;
+  const x=Math.sin(u*Math.PI*3.2)*size*.19;
   const y=(u-.5)*size;
-
+  const z=Math.sin(u*Math.PI*6.4)*t*.22;
   const leaf=makeLeaf(size*.34,t,mat);
-  leaf.position.set(x,y,2);
-  leaf.rotation.z=i%2?-.8:.8;
+  leaf.position.set(x+(i%2?1:-1)*size*.055,y,z+t*.4);
+  leaf.rotation.z=i%2?-.95:.95;
+  leaf.rotation.x=(i%2?1:-1)*.12;
   g.add(leaf);
  }
-
  for(let i=0;i<3;i++){
-  const bead=addSphere(
-   g,
-   size*.1,
-   -size*.2+i*size*.2,
-   size*.04,
-   size*.045,
-   mat
-  );
+  const u=.18+i*.31;
+  const x=Math.sin(u*Math.PI*3.2)*size*.19;
+  const y=(u-.5)*size;
+  for(let j=0;j<3;j++){
+   addSphere(g,x+size*(j-1)*.045,y-size*.035+Math.abs(j-1)*size*.025,t*.8,size*.035,mat,.9);
+  }
  }
-
  return g;
 }
 
