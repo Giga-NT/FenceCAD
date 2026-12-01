@@ -225,12 +225,14 @@ aside{min-width:0;overscroll-behavior:contain}
 <input id="barSize" type="number" min="6" max="40" value="16">
 <div class="row"><button id="removeBars" class="danger">Удалить все прутья</button><button id="restoreBars">Вернуть прутья</button></div>
 
-<label>Максимальный шаг по осям, мм</label>
+<label>Максимальный шаг между прутьями, мм</label>
 <input id="barSpacing" type="number" min="40" max="400" value="120">
 
-<p class="note">
-Прутки автоматически распределяются равномерно между стойками.
-</p>
+<label>Точное количество прутьев <span style="color:#8e9ba4">(0 — автоматически)</span></label>
+<input id="barCount" type="number" min="0" max="200" value="0">
+
+<button id="rebuildInfill" style="width:100%;margin-top:8px">Перестроить только заполнение</button>
+<p id="infillSummary" class="note">Прутки распределяются равномерно между стойками. Изменение заполнения не затронет каркас и декор.</p>
 
 <p class="note">
 Декоративные детали добавляются в сцену как отдельные объекты.
@@ -1383,7 +1385,8 @@ function makeFrame(){
  )||120));
 
  const clearWidth=Math.max(0,w-postW);
- const barCount=Math.max(0,Math.ceil(clearWidth/maxPitch)-1);
+ const requestedCount=Math.max(0,Math.min(200,Math.floor(Number(document.querySelector('#barCount')?.value)||0)));
+ const barCount=requestedCount>0?requestedCount:Math.max(0,Math.ceil(clearWidth/maxPitch)-1);
  const pitch=barCount>0?clearWidth/(barCount+1):0;
 
  const bottom=railH;
@@ -1429,13 +1432,65 @@ function makeFrame(){
  updateProperties();
 }
 
+function rebuildInfillOnly(){
+ if(!frame)return;
+ const old=frame.children.find(child=>child.userData.isInfill);
+ if(old){
+  if(selected&&(selected===old||old.children.includes(selected)))selectObject(null);
+  frame.remove(old);
+  disposeObject(old);
+ }
+ const w=Number(frame.userData.width)||2500;
+ const h=Number(frame.userData.height)||1500;
+ const postW=Number(frame.userData.postWidth)||80;
+ const railH=Number(frame.userData.railHeight)||50;
+ const shape=document.querySelector('#barShape').value;
+ const barSize=Math.max(6,Math.min(40,Number(document.querySelector('#barSize').value)||16));
+ const maxPitch=Math.max(40,Math.min(400,Number(document.querySelector('#barSpacing').value)||120));
+ const requestedCount=Math.max(0,Math.min(200,Math.floor(Number(document.querySelector('#barCount').value)||0)));
+ const clearWidth=Math.max(0,w-postW);
+ const count=requestedCount>0?requestedCount:Math.max(0,Math.ceil(clearWidth/maxPitch)-1);
+ const pitch=count>0?clearWidth/(count+1):0;
+ const bottom=railH,top=h-railH,barLength=top-bottom;
+ const metal=material(colors[document.querySelector('#newMaterial').value]||colors.dark);
+ const bars=new THREE.Group();
+ bars.name='Вертикальные прутья';
+ bars.userData.isInfill=true;
+ if(barLength>0){
+  for(let i=1;i<=count;i++){
+   const x=-w/2+postW/2+i*pitch;
+   if(shape==='round'){
+    const bar=new THREE.Mesh(new THREE.CylinderGeometry(barSize/2,barSize/2,barLength,24),metal.clone());
+    bar.userData.isSelectablePart=true;
+    bar.name='Круглый пруток';
+    bar.position.set(x,(bottom+top)/2,0);
+    bar.castShadow=true;bar.receiveShadow=true;
+    bars.add(bar);
+   }else{
+    createBeam(bars,[x,bottom,0],[x,top,0],barSize,barSize,metal.clone());
+    const bar=bars.children[bars.children.length-1];
+    bar.userData.isSelectablePart=true;
+    bar.name='Квадратный пруток';
+   }
+  }
+ }
+ frame.add(bars);
+ frame.userData.infillCount=count;
+ frame.userData.infillPitch=count>0?pitch:null;
+ const summary=document.querySelector('#infillSummary');
+ if(summary)summary.textContent=count
+  ? 'Создано '+count+' прутьев · фактический шаг '+Math.round(pitch)+' мм. Каркас и декор сохранены.'
+  : 'Прутья не созданы: увеличь ширину секции или задай количество вручную.';
+}
+
 document.querySelector('#makeFrame').addEventListener('click',makeFrame);
+document.querySelector('#rebuildInfill').addEventListener('click',rebuildInfillOnly);
 document.querySelector('#removeBars').addEventListener('click',()=>{
  if(!frame)return;
  const bars=frame.children.find(child=>child.userData.isInfill);
  if(bars){frame.remove(bars);disposeObject(bars);frame.userData.infillCount=0;}
 });
-document.querySelector('#restoreBars').addEventListener('click',makeFrame);
+document.querySelector('#restoreBars').addEventListener('click',rebuildInfillOnly);
 document.querySelector('#newMaterial').addEventListener('change',()=>{
  if(!frame)return;
  const hex=colors[document.querySelector('#newMaterial').value]||colors.dark;
