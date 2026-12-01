@@ -271,6 +271,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <button id="openProject">Открыть проект</button>
 <input id="projectFile" type="file" accept=".fencecad,.json,application/json" hidden>
 <button id="uploadModel" class="primary">Загрузить 3D</button>
+<select id="importUnits" aria-label="Единицы исходной 3D-модели" title="Единицы исходной 3D-модели" style="width:auto;max-width:105px;padding:8px 5px;font-size:11px"><option value="auto">Ед.: авто</option><option value="mm">Ед.: мм</option><option value="cm">Ед.: см</option><option value="m">Ед.: м</option></select>
 <input id="modelFile" type="file" accept=".glb,.gltf,.fbx,.obj,model/gltf-binary,model/gltf+json" hidden>
 <button id="export">Экспорт GLB</button>
 </div>
@@ -1058,6 +1059,22 @@ function loadImportedModel(asset){
  loader.load(asset.path,onLoaded,undefined,onError);
 }
 
+// Внутренняя единица FenceCAD — миллиметр. GLTF/GLB по стандарту хранят метры.
+const MM_PER_UNIT={mm:1,cm:10,m:1000};
+function getImportedModelUnitScale(extension,object){
+ const chosen=document.querySelector('#importUnits')?.value||'auto';
+ if(extension==='glb'||extension==='gltf')return 1000;
+ if(chosen!=='auto')return MM_PER_UNIT[chosen]||1;
+ if(extension==='fbx'){
+  // FBXLoader сохраняет GlobalSettings.UnitScaleFactor в userData.
+  // Значение FBX задано относительно сантиметров: 1 = сантиметр.
+  const fbxScale=Number(object?.userData?.unitScaleFactor);
+  if(Number.isFinite(fbxScale)&&fbxScale>0)return fbxScale*10;
+  return 10; // стандартное FBX-значение: сантиметры
+ }
+ return 1; // OBJ не содержит надёжной информации об единицах; по умолчанию мм
+}
+
 async function loadUserModelFile(file){
  if(!file)return;
  const extension=file.name.split('.').pop().toLowerCase();
@@ -1080,22 +1097,23 @@ async function loadUserModelFile(file){
    object=new OBJLoader().parse(await file.text());
   }
   if(!object)throw new Error('В файле не найдена 3D-сцена.');
+  const unitScale=getImportedModelUnitScale(extension,object);
+  object.scale.multiplyScalar(unitScale);
   object.updateMatrixWorld(true);
-  let bounds=new THREE.Box3().setFromObject(object);
+  const bounds=new THREE.Box3().setFromObject(object);
   const dimensions=bounds.getSize(new THREE.Vector3());
   const maxDimension=Math.max(dimensions.x,dimensions.y,dimensions.z);
   if(!Number.isFinite(maxDimension)||maxDimension<=0)throw new Error('Не удалось определить размеры модели.');
-  const targetSize=Math.max(20,Number(document.querySelector('#newSize').value)||1000);
-  object.scale.setScalar(targetSize/maxDimension);
-  object.updateMatrixWorld(true);
-  bounds=new THREE.Box3().setFromObject(object);
   const center=bounds.getCenter(new THREE.Vector3());
+  // Центрируем модель по X/Z и ставим нижнюю точку на рабочую плоскость Y=0.
   object.position.set(-center.x,-bounds.min.y,-center.z+25);
   const wrapper=new THREE.Group();
   wrapper.name=file.name.replace(/[.][^.]+$/,'')||'Загруженная модель';
   wrapper.userData.type='uploaded-model';
   wrapper.userData.isUploadedModel=true;
   wrapper.userData.importedFormat=format;
+  wrapper.userData.sourceUnitScale=unitScale;
+  wrapper.userData.sourceDimensionsMm=dimensions.toArray();
   wrapper.userData.displayColor=document.querySelector('#newMaterial').value;
   wrapper.add(object);
   wrapper.traverse(child=>{if(child.isMesh){child.castShadow=true;child.receiveShadow=true;}});
@@ -1103,7 +1121,8 @@ async function loadUserModelFile(file){
   selectObject(wrapper);
   updateProperties();
   fitScene();
-  alert('Модель загружена. Теперь можно размещать на ней детали из каталога.');
+  const sizeLabel=dimensions.toArray().map(v=>Math.round(v).toLocaleString('ru-RU')).join(' × ');
+  alert('Модель загружена в миллиметрах. Реальный размер: '+sizeLabel+' мм. Меши и их структура сохранены.');
  }catch(error){
   console.error('User model import error:',error);
   alert('Не удалось загрузить модель: '+error.message+'\nДля GLTF с отдельными файлами используй GLB.');
@@ -2010,7 +2029,11 @@ document.querySelector('#export').addEventListener(
   const exporter=new GLTFExporter();
 
   try{
-   const result=await exporter.parseAsync(root,{
+   // FenceCAD работает в миллиметрах, GLB/glTF — в метрах.
+   // Экспортируем копию сцены с масштабом 0.001, не меняя рабочую модель.
+   const exportRoot=root.clone(true);
+   exportRoot.scale.multiplyScalar(0.001);
+   const result=await exporter.parseAsync(exportRoot,{
     binary:true,
     onlyVisible:true
    });
