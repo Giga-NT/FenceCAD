@@ -335,7 +335,10 @@ aside{min-width:0;overscroll-behavior:contain}
 
 <div class="row">
 <button id="duplicate">Копировать</button>
-<button id="mirror">Отразить</button>
+<button id="mirror">Поворот 180°</button>
+</div>
+<div class="row">
+<button id="mirrorReflect">Зеркально отразить</button>
 </div>
 
 <div class="row">
@@ -1714,7 +1717,16 @@ document.querySelector('#mirror').addEventListener(
  'click',()=>{
   if(!selected||selected.userData.locked)return;
 
-  // Настоящее зеркальное отражение относительно локальной вертикальной плоскости.
+  selected.rotation.y+=Math.PI;
+  updateProperties();
+ }
+);
+
+document.querySelector('#mirrorReflect').addEventListener(
+ 'click',()=>{
+  if(!selected||selected.userData.locked)return;
+
+  // Зеркальное отражение по локальной оси X.
   selected.scale.x*=-1;
   updateProperties();
  }
