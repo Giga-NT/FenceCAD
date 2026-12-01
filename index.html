@@ -270,6 +270,8 @@ aside{min-width:0;overscroll-behavior:contain}
 <button id="saveProject" class="primary">Сохранить проект</button>
 <button id="openProject">Открыть проект</button>
 <input id="projectFile" type="file" accept=".fencecad,.json,application/json" hidden>
+<button id="uploadModel" class="primary">Загрузить 3D</button>
+<input id="modelFile" type="file" accept=".glb,.gltf,.fbx,.obj,model/gltf-binary,model/gltf+json" hidden>
 <button id="export">Экспорт GLB</button>
 </div>
 
@@ -367,6 +369,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 
 const canvas=document.querySelector('#view');
 function buildAccordion(panel){
@@ -1054,6 +1057,67 @@ function loadImportedModel(asset){
  };
  loader.load(asset.path,onLoaded,undefined,onError);
 }
+
+async function loadUserModelFile(file){
+ if(!file)return;
+ const extension=file.name.split('.').pop().toLowerCase();
+ const formatMap={glb:'GLB',gltf:'GLTF',fbx:'FBX',obj:'OBJ'};
+ const format=formatMap[extension];
+ if(!format){alert('Формат не поддерживается. Выбери GLB, GLTF, FBX или OBJ.');return;}
+ const button=document.querySelector('#uploadModel');
+ button.disabled=true;button.textContent='Загрузка…';
+ try{
+  let object;
+  if(extension==='glb'||extension==='gltf'){
+   const buffer=await file.arrayBuffer();
+   const loaded=await new Promise((resolve,reject)=>{
+    new GLTFLoader().parse(buffer,'',resolve,reject);
+   });
+   object=loaded.scene||loaded.scenes?.[0];
+  }else if(extension==='fbx'){
+   object=new FBXLoader().parse(await file.arrayBuffer(),'');
+  }else{
+   object=new OBJLoader().parse(await file.text());
+  }
+  if(!object)throw new Error('В файле не найдена 3D-сцена.');
+  object.updateMatrixWorld(true);
+  let bounds=new THREE.Box3().setFromObject(object);
+  const dimensions=bounds.getSize(new THREE.Vector3());
+  const maxDimension=Math.max(dimensions.x,dimensions.y,dimensions.z);
+  if(!Number.isFinite(maxDimension)||maxDimension<=0)throw new Error('Не удалось определить размеры модели.');
+  const targetSize=Math.max(20,Number(document.querySelector('#newSize').value)||1000);
+  object.scale.setScalar(targetSize/maxDimension);
+  object.updateMatrixWorld(true);
+  bounds=new THREE.Box3().setFromObject(object);
+  const center=bounds.getCenter(new THREE.Vector3());
+  object.position.set(-center.x,-bounds.min.y,-center.z+25);
+  const wrapper=new THREE.Group();
+  wrapper.name=file.name.replace(/[.][^.]+$/,'')||'Загруженная модель';
+  wrapper.userData.type='uploaded-model';
+  wrapper.userData.isUploadedModel=true;
+  wrapper.userData.importedFormat=format;
+  wrapper.userData.displayColor=document.querySelector('#newMaterial').value;
+  wrapper.add(object);
+  wrapper.traverse(child=>{if(child.isMesh){child.castShadow=true;child.receiveShadow=true;}});
+  root.add(wrapper);
+  selectObject(wrapper);
+  updateProperties();
+  fitScene();
+  alert('Модель загружена. Теперь можно размещать на ней детали из каталога.');
+ }catch(error){
+  console.error('User model import error:',error);
+  alert('Не удалось загрузить модель: '+error.message+'\nДля GLTF с отдельными файлами используй GLB.');
+ }finally{
+  button.disabled=false;button.textContent='Загрузить 3D';
+ }
+}
+
+document.querySelector('#uploadModel').addEventListener('click',()=>document.querySelector('#modelFile').click());
+document.querySelector('#modelFile').addEventListener('change',event=>{
+ const file=event.target.files?.[0];
+ loadUserModelFile(file);
+ event.target.value='';
+});
 
 function createObject(type){
  const size=Math.max(20,Number(
