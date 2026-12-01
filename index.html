@@ -1144,7 +1144,7 @@ function makeFrame(){
     const geometry=new THREE.CylinderGeometry(
      barSize/2,barSize/2,barLength,24
     );
-    const bar=new THREE.Mesh(geometry,metal);
+    const bar=new THREE.Mesh(geometry,metal.clone());
     bar.userData.isSelectablePart=true;bar.name='Круглый пруток';
     bar.position.set(x,(bottom+top)/2,0);
     bar.castShadow=true;
@@ -1153,7 +1153,7 @@ function makeFrame(){
    }else{
     createBeam(
      bars,[x,bottom,0],[x,top,0],
-     barSize,barSize,metal
+     barSize,barSize,metal.clone()
     );
     bars.children[bars.children.length-1].userData.isSelectablePart=true;
     bars.children[bars.children.length-1].name='Квадратный пруток';
