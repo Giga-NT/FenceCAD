@@ -29,7 +29,7 @@ button:hover{border-color:#d9aa6c}
 #importTools input,#importTools select{font-size:11px;padding:7px}
 .catalogHeading{grid-column:1/-1;color:#d9aa6c;font-size:10px;text-transform:uppercase;letter-spacing:1px;padding:5px 2px 0;border-top:1px solid #414a51;margin-top:3px}
 .item{padding:7px;text-align:left;background:#293139}
-.item canvas{width:100%;height:92px;display:block;background:#39434a;border-radius:3px;object-fit:contain}.item:disabled{opacity:.8}.item small{display:block;min-height:22px;line-height:1.35}.catalogHeading{position:sticky;top:0;z-index:2;background:#20262c;padding:8px 3px 6px}
+.item canvas{width:100%;height:112px;display:block;background:#303940;border-radius:4px;object-fit:contain}.item:disabled{opacity:.8}.item small{display:block;min-height:22px;line-height:1.35}.modelCategoryGroup{grid-column:1/-1;min-width:0;border:1px solid #414a51;border-radius:5px;background:#20272d;overflow:hidden}.modelCategoryGroup>summary{list-style:none;cursor:pointer;color:#e2b77f;font-size:11px;font-weight:bold;letter-spacing:.5px;padding:11px 30px 11px 9px;position:relative;background:#293139}.modelCategoryGroup>summary::-webkit-details-marker{display:none}.modelCategoryGroup>summary:after{content:'＋';position:absolute;right:10px;top:8px;color:#d9aa6c;font-size:15px}.modelCategoryGroup[open]>summary:after{content:'−'}.modelCategoryGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:7px}
 .item b{font-size:11px;display:block;margin-top:5px}
 .item small{font-size:9px;color:#aab3b9}
 label{display:block;color:#aab3b9;font-size:11px;margin:10px 0 4px}
@@ -1040,12 +1040,13 @@ function ensurePreviewRenderer(){
  if(previewRenderer)return;
  const surface=document.createElement('canvas');
  previewRenderer=new THREE.WebGLRenderer({canvas:surface,antialias:true,alpha:false,preserveDrawingBuffer:true});
- previewRenderer.setPixelRatio(1);previewRenderer.setSize(180,100,false);previewRenderer.outputColorSpace=THREE.SRGBColorSpace;
- previewScene=new THREE.Scene();previewScene.background=new THREE.Color('#39434a');
- previewScene.add(new THREE.HemisphereLight(0xffffff,0x55515a,2.1));
- const key=new THREE.DirectionalLight(0xffe0b8,2.6);key.position.set(-3,5,6);previewScene.add(key);
- const fillLight=new THREE.DirectionalLight(0xa9c8e8,1.2);fillLight.position.set(4,2,-4);previewScene.add(fillLight);
- previewCamera=new THREE.PerspectiveCamera(32,1.8,.01,100000);
+ previewRenderer.setPixelRatio(1);previewRenderer.setSize(240,140,false);previewRenderer.outputColorSpace=THREE.SRGBColorSpace;
+ previewScene=new THREE.Scene();previewScene.background=new THREE.Color('#303940');
+ previewScene.add(new THREE.HemisphereLight(0xffffff,0x45434a,2.4));
+ const key=new THREE.DirectionalLight(0xffe4c4,3.4);key.position.set(-4,7,6);previewScene.add(key);
+ const fillLight=new THREE.DirectionalLight(0xc3d9f0,2);fillLight.position.set(5,3,-5);previewScene.add(fillLight);
+ const rimLight=new THREE.DirectionalLight(0xffffff,1.8);rimLight.position.set(0,4,-7);previewScene.add(rimLight);
+ previewCamera=new THREE.PerspectiveCamera(35,240/140,.001,1000000);
 }
 function paintPreviewPlaceholder(canvas,label){
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#39434a';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#d9aa6c';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText(label,canvas.width/2,canvas.height/2);
@@ -1065,11 +1066,21 @@ function processPreviewQueue(){
  const isGLB=job.asset.path.toLowerCase().split('?')[0].endsWith('.glb');
  const loader=isGLB?new GLTFLoader():new FBXLoader();
  loader.load(job.asset.path,source=>{
-  const object=source.scene||source;object.updateMatrixWorld(true);
-  const bounds=new THREE.Box3().setFromObject(object),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-  const maxDim=Math.max(size.x,size.y,size.z,1);object.position.sub(center);object.rotation.y=-.42;object.updateMatrixWorld(true);
+  const sourceObject=source.scene||source;
+  const object=new THREE.Group();object.add(sourceObject);object.rotation.set(-.12,-.48,0);
+  object.updateMatrixWorld(true);
+  let bounds=new THREE.Box3().setFromObject(object);
+  const center=bounds.getCenter(new THREE.Vector3());
+  object.position.sub(center);object.updateMatrixWorld(true);
+  bounds=new THREE.Box3().setFromObject(object);
+  const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+  const radius=Math.max(sphere.radius,.01);
   previewScene.add(object);
-  const distance=maxDim*2.35;previewCamera.position.set(distance*.85,distance*.62,distance*1.55);previewCamera.near=Math.max(.01,distance/1000);previewCamera.far=distance*20;previewCamera.lookAt(0,0,0);previewCamera.updateProjectionMatrix();
+  const halfFov=THREE.MathUtils.degToRad(previewCamera.fov/2);
+  const distance=(radius/Math.sin(halfFov))*1.22;
+  previewCamera.position.set(distance*.72,distance*.48,distance);
+  previewCamera.near=Math.max(.001,distance/2000);previewCamera.far=distance*20;
+  previewCamera.lookAt(0,0,0);previewCamera.updateProjectionMatrix();
   previewRenderer.render(previewScene,previewCamera);
   if(job.canvas.isConnected){const ctx=job.canvas.getContext('2d');ctx.clearRect(0,0,job.canvas.width,job.canvas.height);ctx.drawImage(previewRenderer.domElement,0,0,job.canvas.width,job.canvas.height);}
   previewScene.remove(object);disposePreview(object);
@@ -1092,13 +1103,19 @@ function renderCatalog(){
   const categoryOrder=['sections','gates','posts','balusters','finials','rosettes','cartouches','ornaments'];
   const items=catalog.imported.filter(item=>(category==='all'||item[4]===category)&&(!query||(item[1]+' '+item[2]).toLocaleLowerCase('ru').includes(query)));
   items.sort((a,b)=>sort==='nameDesc'?b[1].localeCompare(a[1],'ru'):sort==='category'?(categoryOrder.indexOf(a[4])-categoryOrder.indexOf(b[4]))||a[1].localeCompare(b[1],'ru'):a[1].localeCompare(b[1],'ru'));
-  let previousCategory='';
-  items.forEach(([type,name,description,path,group])=>{
-   if(group!==previousCategory){const heading=document.createElement('div');heading.className='catalogHeading';heading.textContent=(categoryNames[group]||'Прочее')+' · '+items.filter(item=>item[4]===group).length;container.appendChild(heading);previousCategory=group;}
-   const button=document.createElement('button');button.className='item';
-   button.innerHTML=`<canvas width="180" height="100"></canvas><b>${name}</b><small>${description} · ${path.toLowerCase().endsWith('.glb')?'GLB':'FBX'}</small>`;
-   button.addEventListener('click',()=>loadImportedModel({type,name,path}));container.appendChild(button);
-   queueModelPreview(button.querySelector('canvas'),{type,name,path});
+  const groups=categoryOrder.filter(key=>items.some(item=>item[4]===key));
+  groups.forEach((group,index)=>{
+   const groupItems=items.filter(item=>item[4]===group);
+   const details=document.createElement('details');details.className='modelCategoryGroup';details.open=index===0;
+   const summary=document.createElement('summary');summary.textContent=(categoryNames[group]||'Прочее')+' · '+groupItems.length;details.appendChild(summary);
+   details.addEventListener('toggle',()=>{if(details.open)container.querySelectorAll(':scope > .modelCategoryGroup').forEach(other=>{if(other!==details)other.open=false;});});
+   const grid=document.createElement('div');grid.className='modelCategoryGrid';details.appendChild(grid);container.appendChild(details);
+   groupItems.forEach(([type,name,description,path])=>{
+    const button=document.createElement('button');button.className='item';
+    button.innerHTML=`<canvas width="240" height="140"></canvas><b>${name}</b><small>${description} · ${path.toLowerCase().endsWith('.glb')?'GLB':'FBX'}</small>`;
+    button.addEventListener('click',()=>loadImportedModel({type,name,path}));grid.appendChild(button);
+    queueModelPreview(button.querySelector('canvas'),{type,name,path});
+   });
   });
   if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Ничего не найдено. Измени запрос или категорию.';container.appendChild(empty);}
   return;
