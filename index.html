@@ -10,19 +10,23 @@
 *{box-sizing:border-box}
 body{margin:0;background:#15191d;color:#e8e8e8;font:14px Arial;overflow:hidden}
 html{height:100%;-webkit-text-size-adjust:100%}
-header{height:55px;padding:17px 20px;background:#20262c;border-bottom:1px solid #414a51}
-header b{letter-spacing:2px;color:#d9aa6c}
-.app{display:grid;grid-template-columns:280px 1fr 260px;height:calc(100vh - 55px)}
-aside{background:#20262c;padding:14px;overflow:auto}
+header{height:62px;padding:0 22px;background:linear-gradient(180deg,#242c33,#1b2228);border-bottom:1px solid #46515a;display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative;z-index:5}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}.brandMark{width:34px;height:34px;border:1px solid #b9854d;border-radius:8px;display:grid;place-items:center;color:#e3b77f;font-family:Georgia,serif;font-size:23px;background:#342a20}.brand div{display:flex;flex-direction:column;gap:3px}.brand b{letter-spacing:2px;color:#e0b47c;font-size:13px}.brand small{font-size:8px;letter-spacing:1.6px;color:#9daab2}
+.headerActions{display:flex;align-items:center;gap:8px}.headerActions button{min-height:38px;padding:8px 13px;border-radius:6px;font-size:11px;letter-spacing:.4px}
+.modelsLaunch{background:linear-gradient(135deg,#9b6938,#6f4928);border-color:#d6a36b!important;color:#fff!important;font-weight:800;box-shadow:0 3px 12px #0005}.modelsLaunch span{font-size:16px;margin-right:6px}
+.app{display:grid;grid-template-columns:320px minmax(0,1fr) 310px;height:calc(100vh - 62px);height:calc(100dvh - 62px)}
+aside{background:#20272e;padding:16px;overflow:auto}
 aside:last-child{border-left:1px solid #414a51}
 #viewport{position:relative;min-width:0;background:#252d34}
 #view{width:100%;height:100%;display:block}
 h3{font-size:12px;color:#d9aa6c;text-transform:uppercase;letter-spacing:1px}
-.tabs{display:flex;gap:4px;margin-bottom:12px}
-button{background:#303a42;color:#eee;border:1px solid #4b5962;padding:8px;border-radius:4px;cursor:pointer}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 14px;padding:7px;background:#171e24;border:1px solid #39434b;border-radius:9px}
+button{background:#303a42;color:#eee;border:1px solid #4b5962;padding:9px;border-radius:6px;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
 button:hover{border-color:#d9aa6c}
-.tab{flex:1;font-size:11px}
-.tab.active{background:#75532f;border-color:#d9aa6c}
+.tab{min-height:39px;font-size:11px;font-weight:700;letter-spacing:.2px}
+.tab.active{background:#72502f;border-color:#d9aa6c;box-shadow:inset 0 0 0 1px #d9aa6c33}
+.tab[data-tab="imported"]{grid-column:1/-1;min-height:46px;background:#303a42;border:1px solid #a87a4c;color:#f0c995;font-size:13px;letter-spacing:.6px}
+.tab[data-tab="imported"].active{background:linear-gradient(110deg,#936237,#624326);color:white;border-color:#e0b47c}
 .catalog{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 #importTools{display:none;grid-column:1/-1;gap:6px;margin:0 0 10px}
 #importTools.visible{display:grid}
@@ -67,7 +71,10 @@ aside{min-width:0;overscroll-behavior:contain}
  body{overflow:hidden}
  header{height:56px;padding:0 max(10px,env(safe-area-inset-left)) 0 max(10px,env(safe-area-inset-right))}
  header b{font-size:11px;letter-spacing:1px;white-space:nowrap}
- .headerActions{display:flex}
+ header{height:56px;padding:0 10px}
+ .brandMark{width:30px;height:30px}.brand b{font-size:11px}.brand small{font-size:7px;letter-spacing:1px}
+ .headerActions{display:flex;gap:5px}.headerActions button{min-height:38px;padding:7px 9px;font-size:10px}
+ .modelsLaunch{font-size:11px!important;padding:7px 10px!important}
  .app{display:block;height:calc(100vh - 56px);height:calc(100dvh - 56px);position:relative}
  #viewport{position:absolute;inset:0;width:100%;height:100%;min-height:0}
  aside{position:fixed;z-index:30;top:56px;bottom:0;width:min(88vw,380px);max-width:100%;padding:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;transition:transform .22s ease;box-shadow:0 8px 30px #0008}
@@ -141,8 +148,12 @@ aside{min-width:0;overscroll-behavior:contain}
 
 <body>
 <header>
-<b>FENCE CAD / ORNAMENT BUILDER</b>
-<div class="headerActions"><button id="openLibrary">☰ Каталог</button><button id="openProperties">⚙ Свойства</button></div>
+ <div class="brand"><span class="brandMark">F</span><div><b>FENCE CAD</b><small>КОНСТРУКТОР ОГРАЖДЕНИЙ</small></div></div>
+ <div class="headerActions">
+  <button id="openModels" class="modelsLaunch"><span>▦</span> 3D МОДЕЛИ</button>
+  <button id="openLibrary">☰ Каталог</button>
+  <button id="openProperties">⚙ Свойства</button>
+ </div>
 </header>
 
 <div class="app">
@@ -1255,16 +1266,21 @@ function renderCatalog(){
 
 ['#modelSearch','#modelCategory','#modelSort'].forEach(selector=>{const el=document.querySelector(selector);el.addEventListener(selector==='#modelSearch'?'input':'change',renderCatalog);});
 
+function activateCatalogTab(tab){
+ activeTab=tab;
+ document.querySelectorAll('.tab').forEach(button=>button.classList.toggle('active',button.dataset.tab===tab));
+ document.querySelector('#importTools').classList.toggle('visible',tab==='imported');
+ renderCatalog();
+}
 document.querySelectorAll('.tab').forEach(button=>{
- button.addEventListener('click',()=>{
-  document.querySelectorAll('.tab').forEach(b=>
-   b.classList.remove('active')
-  );
-
-  button.classList.add('active');
-  activeTab=button.dataset.tab;
-  renderCatalog();
- });
+ button.addEventListener('click',()=>activateCatalogTab(button.dataset.tab));
+});
+document.querySelector('#openModels').addEventListener('click',()=>{
+ activateCatalogTab('imported');
+ if(window.matchMedia('(max-width: 900px)').matches){
+  document.body.classList.remove('properties-open');
+  document.body.classList.add('library-open');
+ }
 });
 
 renderCatalog();
