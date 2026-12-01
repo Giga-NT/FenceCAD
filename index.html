@@ -269,8 +269,18 @@ aside{min-width:0;overscroll-behavior:contain}
 <input id="pz" type="number">
 </div>
 <div>
-<label>Поворот Z</label>
-<input id="rot" type="number">
+<label>Поворот X · °</label>
+<input id="rotX" type="number" step="1" value="0">
+</div>
+</div>
+<div class="row">
+<div>
+<label>Поворот Y · °</label>
+<input id="rotY" type="number" step="1" value="0">
+</div>
+<div>
+<label>Поворот Z · °</label>
+<input id="rotZ" type="number" step="1" value="0">
 </div>
 </div>
 
@@ -1457,8 +1467,9 @@ function updateProperties(){
  document.querySelector('#py').value=selected.position.y.toFixed(1);
  document.querySelector('#pz').value=selected.position.z.toFixed(1);
 
- document.querySelector('#rot').value=
-  THREE.MathUtils.radToDeg(selected.rotation.z).toFixed(1);
+ document.querySelector('#rotX').value=THREE.MathUtils.radToDeg(selected.rotation.x).toFixed(1);
+ document.querySelector('#rotY').value=THREE.MathUtils.radToDeg(selected.rotation.y).toFixed(1);
+ document.querySelector('#rotZ').value=THREE.MathUtils.radToDeg(selected.rotation.z).toFixed(1);
 
  document.querySelector('#scaleX').value=selected.scale.x.toFixed(2);
  document.querySelector('#scaleY').value=selected.scale.y.toFixed(2);
@@ -1483,8 +1494,11 @@ function applyProperties(){
   Number(document.querySelector('#pz').value)||0
  );
 
- selected.rotation.z=THREE.MathUtils.degToRad(
-  Number(document.querySelector('#rot').value)||0
+ selected.rotation.set(
+  THREE.MathUtils.degToRad(Number(document.querySelector('#rotX').value)||0),
+  THREE.MathUtils.degToRad(Number(document.querySelector('#rotY').value)||0),
+  THREE.MathUtils.degToRad(Number(document.querySelector('#rotZ').value)||0),
+  'XYZ'
  );
 
  const readScale=id=>{
@@ -1521,7 +1535,7 @@ document.querySelector('#fitToContour').addEventListener('click',()=>{
 });
 
 [
- 'objName','px','py','pz','rot','scaleX','scaleY','scaleZ'
+ 'objName','px','py','pz','rotX','rotY','rotZ','scaleX','scaleY','scaleZ'
  ].forEach(id=>{
  document.querySelector('#'+id).addEventListener(
   'change',applyProperties
