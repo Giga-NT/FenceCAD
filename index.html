@@ -1114,6 +1114,7 @@ async function loadUserModelFile(file){
   wrapper.userData.isUploadedModel=true;
   wrapper.userData.importedFormat=format;
   wrapper.userData.sourceUnitScale=unitScale;
+  wrapper.userData.sourceExtension=extension;
   wrapper.userData.sourceDimensionsMm=dimensions.toArray();
   wrapper.userData.displayColor=document.querySelector('#newMaterial').value;
   wrapper.add(object);
@@ -1137,6 +1138,26 @@ document.querySelector('#modelFile').addEventListener('change',event=>{
  const file=event.target.files?.[0];
  loadUserModelFile(file);
  event.target.value='';
+});
+
+function findUploadedModel(object){
+ let current=object;
+ while(current&&current!==root){if(current.userData?.isUploadedModel)return current;current=current.parent;}
+ return null;
+}
+document.querySelector('#importUnits').addEventListener('change',()=>{
+ const wrapper=findUploadedModel(selected);
+ if(!wrapper)return; // Выбор единиц также применяется к следующим импортам.
+ const importedRoot=wrapper.children.find(child=>child.isObject3D);
+ if(!importedRoot)return;
+ const oldScale=Number(wrapper.userData.sourceUnitScale)||1;
+ const nextScale=getImportedModelUnitScale(wrapper.userData.sourceExtension||wrapper.userData.importedFormat?.toLowerCase(),importedRoot);
+ if(!Number.isFinite(nextScale)||nextScale<=0)return;
+ importedRoot.scale.multiplyScalar(nextScale/oldScale);
+ wrapper.userData.sourceUnitScale=nextScale;
+ wrapper.updateMatrixWorld(true);
+ wrapper.userData.sourceDimensionsMm=new THREE.Box3().setFromObject(wrapper).getSize(new THREE.Vector3()).toArray();
+ updateProperties();updateSelectionHelper();
 });
 
 function createObject(type){
@@ -1680,7 +1701,7 @@ function refreshSelectionTools(){
 function selectObject(object){
  selected=object;const selection=document.querySelector('#selection'),props=document.querySelector('#props');
  if(!object){selection.textContent='Выбери элемент в сцене.';props.style.display='none';refreshSelectionTools();updateSelectionHelper();return;}
- selection.textContent='Выбран элемент: '+object.name;props.style.display='block';refreshSelectionTools();updateSelectionHelper();updateProperties();
+ selection.textContent='Выбран элемент: '+object.name+(object.isMesh?' · отдельный меш':'');props.style.display='block';refreshSelectionTools();updateSelectionHelper();updateProperties();
 }
 function measureSelectedDimensions(){
  if(!selected)return new THREE.Vector3();
@@ -1870,7 +1891,10 @@ document.querySelector('#objectMaterial').addEventListener('change',event=>{
 function hitScene(event){
  const rect=canvas.getBoundingClientRect();mouse.x=((event.clientX-rect.left)/rect.width)*2-1;mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);
  const meshes=[];root.traverse(child=>{if(child.isMesh)meshes.push(child);});const hits=raycaster.intersectObjects(meshes,false);if(!hits.length)return null;
- let object=hits[0].object;while(object.parent&&object.parent!==root&&!object.userData.isSelectablePart)object=object.parent;return object.parent===root||object.userData.isSelectablePart?object:null;
+ const mesh=hits[0].object;let ancestor=mesh.parent;while(ancestor&&ancestor!==root&&!ancestor.userData?.isUploadedModel)ancestor=ancestor.parent;
+ // В загруженной модели выбираем конкретный Mesh, а не общий контейнер.
+ if(ancestor?.userData?.isUploadedModel)return mesh;
+ let object=mesh;while(object.parent&&object.parent!==root&&!object.userData.isSelectablePart)object=object.parent;return object.parent===root||object.userData.isSelectablePart?object:null;
 }
 const dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0),dragPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3();let dragging=false,dragPointerId=null;
 canvas.addEventListener('pointerdown',event=>{
@@ -1932,7 +1956,7 @@ document.querySelector('#gridBtn').addEventListener(
 const projectSettingsIds=[
  'panelW','panelH','postWidth','postDepth','railHeight','railDepth',
  'postShape','railShape','barShape','barSize','barSpacing','barCount',
- 'newSize','newThickness','newMaterial'
+ 'newSize','newThickness','newMaterial','importUnits'
 ];
 
 function saveProject(){
