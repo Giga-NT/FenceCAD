@@ -1887,7 +1887,7 @@ async function openProjectFile(file){
   if(project.format!=='FenceCAD-project'||!project.root?.object){
    throw new Error('Это не файл проекта FenceCAD.');
   }
-  const parsed=new THREE.ObjectLoader().parse(project.root.object);
+  const parsed=new THREE.ObjectLoader().parse(project.root);
   if(!parsed||!parsed.isGroup)throw new Error('Не удалось прочитать 3D-сцену проекта.');
 
   if(selectedHelper){scene.remove(selectedHelper);selectedHelper.geometry.dispose();selectedHelper=null;}
