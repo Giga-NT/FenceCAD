@@ -249,7 +249,7 @@ aside{min-width:0;overscroll-behavior:contain}
 </div>
 <div id="importTools">
  <input id="modelSearch" type="search" placeholder="⌕ Найти элемент…">
- <select id="modelCategory"><option value="all">Все категории</option><option value="balusters">Балясины</option><option value="finials">Пики и навершия</option><option value="rosettes">Розетки</option><option value="cartouches">Картуши</option><option value="ornaments">Орнаменты и решётки</option><option value="sections">Секции ограждения</option><option value="gates">Калитки и ворота</option><option value="posts">Стойки и опоры</option></select>
+ <select id="modelCategory"><option value="all">Все категории</option><option value="balusters">Балясины</option><option value="finials">Пики и навершия</option><option value="rosettes">Розетки</option><option value="cartouches">Картуши</option><option value="ornaments">Орнаменты и решётки</option><option value="sections">Секции ограждения</option><option value="gates">Калитки и ворота</option><option value="posts">Стойки и опоры</option><option value="details">Детали ковки</option></select>
  <select id="modelSort"><option value="name">По названию А–Я</option><option value="nameDesc">По названию Я–А</option><option value="category" selected>По категориям</option></select>
 </div>
 <div id="catalog" class="catalog"></div>
@@ -951,7 +951,13 @@ const catalog={
   ['post_glb','Стойка','Новая модель · GLB','./Other/%D0%A1%D1%82%D0%BE%D0%B9%D0%BA%D0%B0.glb','posts'],
   ['flower_glb','Литой цветок','Новая модель · GLB','./Other/%D0%A6%D0%B2%D0%B5%D1%82%D0%BE%D0%BA.glb','rosettes'],
   ['ball_glb','Декоративный шар','Новая модель · GLB','./Other/%D0%A8%D0%B0%D1%80.glb','finials'],
-  ['cap_glb','Навершие стойки','Новая модель · GLB','./Other/%D1%88%D0%B0%D0%BF%D0%BA%D0%B0.glb','finials']
+  ['cap_glb','Навершие стойки','Новая модель · GLB','./Other/%D1%88%D0%B0%D0%BF%D0%BA%D0%B0.glb','finials'],
+  ['detail_8','Деталь 8','Новая ковочная деталь · GLB','./detail/8.glb','details'],
+  ['detail_acanth','Акант','Новая ковочная деталь · GLB','./detail/%D0%90%D0%BA%D0%B0%D0%BD%D1%82.glb','details'],
+  ['detail_coil','Виток','Новая ковочная деталь · GLB','./detail/%D0%92%D0%B8%D1%82%D0%BE%D0%BA.glb','details'],
+  ['detail_pretzel','Крендель','Новая ковочная деталь · GLB','./detail/%D0%9A%D1%80%D0%B5%D0%BD%D0%B4%D0%B5%D0%BB%D1%8C.glb','details'],
+  ['detail_vine','Лоза','Новая ковочная деталь · GLB','./detail/%D0%9B%D0%BE%D0%B7%D0%B0.glb','details'],
+  ['detail_horns','Рога','Новая ковочная деталь · GLB','./detail/%D0%A0%D0%BE%D0%B3%D0%B0.glb','details']
  ],
  scroll:[
   ['volute','Волюта','Классическая спираль'],
@@ -1131,8 +1137,8 @@ function renderCatalog(){
   const query=(document.querySelector('#modelSearch').value||'').trim().toLocaleLowerCase('ru');
   const category=document.querySelector('#modelCategory').value;
   const sort=document.querySelector('#modelSort').value;
-  const categoryNames={balusters:'Балясины',finials:'Пики и навершия',rosettes:'Розетки и литые детали',cartouches:'Картуши',ornaments:'Орнаменты и решётки',sections:'Секции ограждения',gates:'Калитки и ворота',posts:'Стойки и опоры'};
-  const categoryOrder=['sections','gates','posts','balusters','finials','rosettes','cartouches','ornaments'];
+  const categoryNames={balusters:'Балясины',finials:'Пики и навершия',rosettes:'Розетки и литые детали',cartouches:'Картуши',ornaments:'Орнаменты и решётки',sections:'Секции ограждения',gates:'Калитки и ворота',posts:'Стойки и опоры',details:'Детали ковки'};
+  const categoryOrder=['sections','gates','posts','balusters','finials','rosettes','cartouches','ornaments','details'];
   const items=catalog.imported.filter(item=>(category==='all'||item[4]===category)&&(!query||(item[1]+' '+item[2]).toLocaleLowerCase('ru').includes(query)));
   items.sort((a,b)=>sort==='nameDesc'?b[1].localeCompare(a[1],'ru'):sort==='category'?(categoryOrder.indexOf(a[4])-categoryOrder.indexOf(b[4]))||a[1].localeCompare(b[1],'ru'):a[1].localeCompare(b[1],'ru'));
   const groups=categoryOrder.filter(key=>items.some(item=>item[4]===key));
