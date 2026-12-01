@@ -1154,7 +1154,18 @@ window.__FenceCADDebug=()=>{
    models.push({name:node.name,format:node.userData.importedFormat,sourceExtension:node.userData.sourceExtension,unitScale:node.userData.sourceUnitScale,children:node.children.length,meshes});
   }
  });
- return {selected:selected?{name:selected.name,type:selected.type,isMesh:selected.isMesh,uuid:selected.uuid,parent:selected.parent?.name}:null,unitSelector:document.querySelector('#importUnits')?.value,models,rootChildren:root.children.map(x=>({name:x.name,type:x.type,isMesh:x.isMesh,uploaded:!!x.userData?.isUploadedModel}))};
+ const bounds=new THREE.Box3().setFromObject(root);
+ const center=bounds.isEmpty()?null:bounds.getCenter(new THREE.Vector3()).toArray();
+ const dimensions=bounds.isEmpty()?null:bounds.getSize(new THREE.Vector3()).toArray();
+ return {
+  selected:selected?{name:selected.name,type:selected.type,isMesh:selected.isMesh,uuid:selected.uuid,parent:selected.parent?.name}:null,
+  unitSelector:document.querySelector('#importUnits')?.value,
+  models,
+  sceneBounds:{empty:bounds.isEmpty(),min:bounds.isEmpty()?null:bounds.min.toArray(),max:bounds.isEmpty()?null:bounds.max.toArray(),center,dimensions},
+  camera:{position:camera.position.toArray(),target:controls.target.toArray(),near:camera.near,far:camera.far,fov:camera.fov,zoom:camera.zoom},
+  renderer:{width:renderer.domElement.width,height:renderer.domElement.height,clientWidth:renderer.domElement.clientWidth,clientHeight:renderer.domElement.clientHeight},
+  rootChildren:root.children.map(x=>({name:x.name,type:x.type,isMesh:x.isMesh,uploaded:!!x.userData?.isUploadedModel}))
+ };
 };
 document.querySelector('#importUnits').addEventListener('change',()=>{
  // Пересчитываем все уже загруженные пользовательские модели без повторного импорта.
