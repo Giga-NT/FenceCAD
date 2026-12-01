@@ -14,7 +14,7 @@ header{height:62px;padding:0 22px;background:linear-gradient(180deg,#242c33,#1b2
 .brand{display:flex;align-items:center;gap:11px;min-width:0}.brandMark{width:34px;height:34px;border:1px solid #b9854d;border-radius:8px;display:grid;place-items:center;color:#e3b77f;font-family:Georgia,serif;font-size:23px;background:#342a20}.brand div{display:flex;flex-direction:column;gap:3px}.brand b{letter-spacing:2px;color:#e0b47c;font-size:13px}.brand small{font-size:8px;letter-spacing:1.6px;color:#9daab2}
 .headerActions{display:flex;align-items:center;gap:8px}.headerActions button{min-height:38px;padding:8px 13px;border-radius:6px;font-size:11px;letter-spacing:.4px}
 .modelsLaunch{background:linear-gradient(135deg,#9b6938,#6f4928);border-color:#d6a36b!important;color:#fff!important;font-weight:800;box-shadow:0 3px 12px #0005}.modelsLaunch span{font-size:16px;margin-right:6px}
-.app{display:grid;grid-template-columns:320px minmax(0,1fr) 310px;height:calc(100vh - 62px);height:calc(100dvh - 62px)}
+.app{display:grid;grid-template-columns:400px minmax(0,1fr) 310px;height:calc(100vh - 62px);height:calc(100dvh - 62px)}
 aside{background:#20272e;padding:16px;overflow:auto}
 aside:last-child{border-left:1px solid #414a51}
 #viewport{position:relative;min-width:0;background:#252d34}
@@ -34,8 +34,8 @@ button:hover{border-color:#d9aa6c}
 #importTools.visible{display:grid}
 #importTools input,#importTools select{font-size:11px;padding:7px}
 .catalogHeading{grid-column:1/-1;color:#d9aa6c;font-size:10px;text-transform:uppercase;letter-spacing:1px;padding:5px 2px 0;border-top:1px solid #414a51;margin-top:3px}
-.item{padding:7px;text-align:left;background:#293139}
-.item canvas{width:100%;height:112px;display:block;background:#303940;border-radius:4px;object-fit:contain}.item:disabled{opacity:.8}.item small{display:block;min-height:22px;line-height:1.35}.modelCategoryGroup{grid-column:1/-1;min-width:0;border:1px solid #414a51;border-radius:5px;background:#20272d;overflow:hidden}.modelCategoryGroup>summary{list-style:none;cursor:pointer;color:#e2b77f;font-size:11px;font-weight:bold;letter-spacing:.5px;padding:11px 30px 11px 9px;position:relative;background:#293139}.modelCategoryGroup>summary::-webkit-details-marker{display:none}.modelCategoryGroup>summary:after{content:'＋';position:absolute;right:10px;top:8px;color:#d9aa6c;font-size:15px}.modelCategoryGroup[open]>summary:after{content:'−'}.modelCategoryGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:7px}
+.item{padding:9px;text-align:left;background:#293139;min-width:0;min-height:188px;display:flex;flex-direction:column;gap:4px}
+.item canvas{width:100%;height:148px;display:block;background:#303940;border-radius:6px;object-fit:contain}.item:disabled{opacity:.8}.item small{display:block;min-height:22px;line-height:1.35}.modelCategoryGroup{grid-column:1/-1;min-width:0;border:1px solid #414a51;border-radius:5px;background:#20272d;overflow:hidden}.modelCategoryGroup>summary{list-style:none;cursor:pointer;color:#e2b77f;font-size:11px;font-weight:bold;letter-spacing:.5px;padding:11px 30px 11px 9px;position:relative;background:#293139}.modelCategoryGroup>summary::-webkit-details-marker{display:none}.modelCategoryGroup>summary:after{content:'＋';position:absolute;right:10px;top:8px;color:#d9aa6c;font-size:15px}.modelCategoryGroup[open]>summary:after{content:'−'}.modelCategoryGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px}
 .item b{font-size:11px;display:block;margin-top:5px}
 .item small{font-size:9px;color:#aab3b9}
 label{display:block;color:#aab3b9;font-size:11px;margin:10px 0 4px}
@@ -91,9 +91,10 @@ aside{min-width:0;overscroll-behavior:contain}
  .hint{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));font-size:10px;line-height:1.35;max-width:calc(100% - 16px)}
  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  .tab{min-height:42px;font-size:12px}
- .catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .item{min-width:0;min-height:112px;padding:8px}
- .item canvas{height:72px}
+ .catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .modelCategoryGrid{gap:10px;padding:10px}
+ .item{min-width:0;min-height:188px;padding:9px}
+ .item canvas{height:148px}
  .item b{font-size:12px;line-height:1.3}
  .item small{font-size:10px}
  input,select{font-size:16px;min-height:42px;padding:9px}
@@ -1068,13 +1069,13 @@ function ensurePreviewRenderer(){
  if(previewRenderer)return;
  const surface=document.createElement('canvas');
  previewRenderer=new THREE.WebGLRenderer({canvas:surface,antialias:true,alpha:false,preserveDrawingBuffer:true});
- previewRenderer.setPixelRatio(1);previewRenderer.setSize(240,140,false);previewRenderer.outputColorSpace=THREE.SRGBColorSpace;
+ previewRenderer.setPixelRatio(1);previewRenderer.setSize(480,300,false);previewRenderer.outputColorSpace=THREE.SRGBColorSpace;
  previewScene=new THREE.Scene();previewScene.background=new THREE.Color('#303940');
  previewScene.add(new THREE.HemisphereLight(0xffffff,0x45434a,2.4));
  const key=new THREE.DirectionalLight(0xffe4c4,3.4);key.position.set(-4,7,6);previewScene.add(key);
  const fillLight=new THREE.DirectionalLight(0xc3d9f0,2);fillLight.position.set(5,3,-5);previewScene.add(fillLight);
  const rimLight=new THREE.DirectionalLight(0xffffff,1.8);rimLight.position.set(0,4,-7);previewScene.add(rimLight);
- previewCamera=new THREE.PerspectiveCamera(35,240/140,.001,1000000);
+ previewCamera=new THREE.PerspectiveCamera(35,480/300,.001,1000000);
 }
 function paintPreviewPlaceholder(canvas,label){
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#39434a';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#d9aa6c';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText(label,canvas.width/2,canvas.height/2);
@@ -1140,7 +1141,7 @@ function renderCatalog(){
    const grid=document.createElement('div');grid.className='modelCategoryGrid';details.appendChild(grid);container.appendChild(details);
    groupItems.forEach(([type,name,description,path])=>{
     const button=document.createElement('button');button.className='item';
-    button.innerHTML=`<canvas width="240" height="140"></canvas><b>${name}</b><small>${description} · ${path.toLowerCase().endsWith('.glb')?'GLB':'FBX'}</small>`;
+    button.innerHTML=`<canvas width="480" height="300"></canvas><b>${name}</b><small>${description} · ${path.toLowerCase().endsWith('.glb')?'GLB':'FBX'}</small>`;
     button.addEventListener('click',()=>loadImportedModel({type,name,path}));grid.appendChild(button);
     queueModelPreview(button.querySelector('canvas'),{type,name,path});
    });
