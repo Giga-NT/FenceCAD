@@ -1555,10 +1555,10 @@ window.addEventListener('pointermove',event=>{
  const rect=canvas.getBoundingClientRect();mouse.x=((event.clientX-rect.left)/rect.width)*2-1;mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);
  if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){selected.position.copy(dragPoint).add(dragOffset);selected.position.x=Math.round(selected.position.x);selected.position.y=Math.round(selected.position.y);updateProperties();if(selectedHelper)selectedHelper.update();}
 });
-function stopDragging(event){if(!dragging)return;if(event&&dragPointerId!==null&&canvas.hasPointerCapture?.(dragPointerId))canvas.releasePointerCapture(dragPointerId);dragging=false;dragPointerId=null;controls.enabled=true;}
+function stopDragging(event){if(!dragging)return;if(event&&dragPointerId!==null&&canvas.hasPointerCapture?.(dragPointerId))canvas.releasePointerCapture(dragPointerId);dragging=false;dragPointerId=null;controls.enabled=!moveMode;}
 window.addEventListener('pointerup',stopDragging);window.addEventListener('pointercancel',stopDragging);
 document.querySelector('#lockElement').addEventListener('click',()=>{if(!selected)return;selected.userData.locked=!selected.userData.locked;if(selected.userData.locked)stopDragging();refreshSelectionTools();updateSelectionHelper();});
-document.querySelector('#moveMode').addEventListener('click',()=>{if(!selected||selected.userData.locked)return;moveMode=!moveMode;refreshSelectionTools();});
+document.querySelector('#moveMode').addEventListener('click',()=>{if(!selected||selected.userData.locked)return;moveMode=!moveMode;controls.enabled=!moveMode;refreshSelectionTools();});
 // ВПИСАТЬ СЦЕНУ
 // ==========================================
 
