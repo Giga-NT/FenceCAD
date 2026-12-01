@@ -23,6 +23,10 @@ button:hover{border-color:#d9aa6c}
 .tab{flex:1;font-size:11px}
 .tab.active{background:#75532f;border-color:#d9aa6c}
 .catalog{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#importTools{display:none;grid-column:1/-1;gap:6px;margin:0 0 10px}
+#importTools.visible{display:grid}
+#importTools input,#importTools select{font-size:11px;padding:7px}
+.catalogHeading{grid-column:1/-1;color:#d9aa6c;font-size:10px;text-transform:uppercase;letter-spacing:1px;padding:5px 2px 0;border-top:1px solid #414a51;margin-top:3px}
 .item{padding:7px;text-align:left;background:#293139}
 .item canvas{width:100%;height:75px;display:block;background:#39434a}
 .item b{font-size:11px;display:block;margin-top:5px}
@@ -72,6 +76,11 @@ aside:last-child{display:none}
 <button class="tab" data-tab="imported">3D модели</button>
 </div>
 
+<div id="importTools">
+ <input id="modelSearch" type="search" placeholder="Поиск модели по названию…">
+ <select id="modelCategory"><option value="all">Все категории</option><option value="balusters">Балясины</option><option value="finials">Наконечники</option><option value="rosettes">Розетки</option><option value="cartouches">Картуши</option><option value="ornaments">Орнаменты и соединители</option></select>
+ <select id="modelSort"><option value="name">Сортировка: по названию А–Я</option><option value="nameDesc">По названию Я–А</option><option value="category">По категориям</option></select>
+</div>
 <div id="catalog" class="catalog"></div>
 
 <h3>Размер элемента</h3>
@@ -754,15 +763,15 @@ const names={
 // Каталог
 const catalog={
  imported:[
-  ['fbx_bl23','Баляcина BL23','Петергоф · FBX','./Baliasiny/bl23%20Petergof.FBX'],
-  ['fbx_bl24','Баляcина BL24','Петергоф · FBX','./Baliasiny/bl24%20Petergof.FBX'],
-  ['fbx_cartouche9','Картуш 9','Петергоф · FBX','./Kartushi/car9%20Petergof.FBX'],
-  ['fbx_rosette58','Розетка R58','Петергоф · FBX · 61 МБ','./Kartushi/r58%20Petergof.FBX'],
-  ['fbx_rosette105','Розетка R105','Петергоф · FBX','./Rozetki/105%20Petergof.FBX'],
-  ['fbx_rosette126','Розетка R126','Петергоф · FBX','./Rozetki/126%20Petergof.FBX'],
-  ['fbx_rosette81a','Розетка R81a','Петергоф · FBX','./Rozetki/81a%20Petergof.FBX'],
-  ['fbx_rosette','Розетка Петергоф','Петергоф · FBX','./Rozetki/Petergof.FBX'],
-  ['fbx_rosette27','Розетка R27','Петергоф · FBX','./Rozetki/r27%20Petergof.FBX']
+  ['fbx_bl23','Балясина BL23','Петергоф · FBX','./Baliasiny/bl23%20Petergof.FBX','balusters'],
+  ['fbx_bl24','Балясина BL24','Петергоф · FBX','./Baliasiny/bl24%20Petergof.FBX','balusters'],
+  ['fbx_cartouche9','Картуш 9','Петергоф · FBX','./Kartushi/car9%20Petergof.FBX','cartouches'],
+  ['fbx_rosette58','Розетка R58','Петергоф · FBX · 61 МБ','./Kartushi/r58%20Petergof.FBX','rosettes'],
+  ['fbx_rosette105','Розетка R105','Петергоф · FBX','./Rozetki/105%20Petergof.FBX','rosettes'],
+  ['fbx_rosette126','Розетка R126','Петергоф · FBX','./Rozetki/126%20Petergof.FBX','rosettes'],
+  ['fbx_rosette81a','Розетка R81a','Петергоф · FBX','./Rozetki/81a%20Petergof.FBX','rosettes'],
+  ['fbx_rosette','Розетка Петергоф','Петергоф · FBX','./Rozetki/Petergof.FBX','rosettes'],
+  ['fbx_rosette27','Розетка R27','Петергоф · FBX','./Rozetki/r27%20Petergof.FBX','rosettes']
  ],
  scroll:[
   ['volute','Волюта','Классическая спираль'],
@@ -874,7 +883,17 @@ function renderCatalog(){
  container.innerHTML='';
 
  if(activeTab==='imported'){
-  catalog.imported.forEach(([type,name,description,path])=>{
+  const query=(document.querySelector('#modelSearch').value||'').trim().toLocaleLowerCase('ru');
+  const category=document.querySelector('#modelCategory').value;
+  const sort=document.querySelector('#modelSort').value;
+  const categoryNames={balusters:'Балясины',finials:'Наконечники',rosettes:'Розетки',cartouches:'Картуши',ornaments:'Орнаменты и соединители'};
+  const items=catalog.imported.filter(item=>(category==='all'||item[4]===category)&&(!query||(item[1]+' '+item[2]).toLocaleLowerCase('ru').includes(query)));
+  items.sort((a,b)=>sort==='nameDesc'?b[1].localeCompare(a[1],'ru'):sort==='category'?(a[4]||'').localeCompare(b[4]||'')||a[1].localeCompare(b[1],'ru'):a[1].localeCompare(b[1],'ru'));
+  let previousCategory='';
+  items.forEach(([type,name,description,path,group])=>{
+   if(sort==='category'&&group!==previousCategory){
+    const heading=document.createElement('div');heading.className='catalogHeading';heading.textContent=categoryNames[group]||'Прочее';container.appendChild(heading);previousCategory=group;
+   }
    const button=document.createElement('button');
    button.className='item';
    button.innerHTML=`<canvas width="150" height="75"></canvas><b>${name}</b><small>${description}</small>`;
@@ -886,6 +905,7 @@ function renderCatalog(){
    ctx.beginPath();ctx.arc(75,36,14,0,Math.PI*2);ctx.stroke();
    ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText('FBX / 3D',75,69);
   });
+  if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Ничего не найдено. Измени запрос или категорию.';container.appendChild(empty);}
   return;
  }
 
@@ -1020,6 +1040,8 @@ function renderCatalog(){
   }
  });
 }
+
+['#modelSearch','#modelCategory','#modelSort'].forEach(selector=>{const el=document.querySelector(selector);el.addEventListener(selector==='#modelSearch'?'input':'change',renderCatalog);});
 
 document.querySelectorAll('.tab').forEach(button=>{
  button.addEventListener('click',()=>{
