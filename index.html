@@ -160,7 +160,7 @@ aside{min-width:0;overscroll-behavior:contain}
 
 <div id="importTools">
  <input id="modelSearch" type="search" placeholder="Поиск модели по названию…">
- <select id="modelCategory"><option value="all">Все категории</option><option value="balusters">Балясины</option><option value="finials">Наконечники</option><option value="rosettes">Розетки</option><option value="cartouches">Картуши</option><option value="ornaments">Орнаменты и соединители</option></select>
+ <select id="modelCategory"><option value="all">Все категории</option><option value="balusters">Балясины</option><option value="finials">Пики и навершия</option><option value="rosettes">Розетки</option><option value="cartouches">Картуши</option><option value="ornaments">Орнаменты и соединители</option><option value="sections">Секции ограждения</option><option value="gates">Калитки и ворота</option><option value="posts">Стойки и опоры</option></select>
  <select id="modelSort"><option value="name">Сортировка: по названию А–Я</option><option value="nameDesc">По названию Я–А</option><option value="category">По категориям</option></select>
 </div>
 <div id="catalog" class="catalog"></div>
@@ -316,6 +316,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 const canvas=document.querySelector('#view');
 function buildAccordion(panel){
@@ -898,7 +899,18 @@ const catalog={
   ['fbx_rosette126','Розетка R126','Петергоф · FBX','./Rozetki/126%20Petergof.FBX','rosettes'],
   ['fbx_rosette81a','Розетка R81a','Петергоф · FBX','./Rozetki/81a%20Petergof.FBX','rosettes'],
   ['fbx_rosette','Розетка Петергоф','Петергоф · FBX','./Rozetki/Petergof.FBX','rosettes'],
-  ['fbx_rosette27','Розетка R27','Петергоф · FBX','./Rozetki/r27%20Petergof.FBX','rosettes']
+  ['fbx_rosette27','Розетка R27','Петергоф · FBX','./Rozetki/r27%20Petergof.FBX','rosettes'],
+  ['barrier_fbx','Ограждение Barrier','Новая модель · FBX','./Baliasiny/barrier.FBX','sections'],
+  ['gate_glb','Калитка','Новая модель · GLB','./Other/%D0%9A%D0%B0%D0%BB%D0%B8%D1%82%D0%BA%D0%B0.glb','gates'],
+  ['grille_glb','Кованая решётка','Новая модель · GLB','./Other/%D0%9A%D0%BE%D0%B2%D0%BA%D0%B0%D1%80%D0%B5%D1%88%D0%B5%D1%82%D0%BA%D0%B0.glb','ornaments'],
+  ['spear_glb','Кованое копьё','Новая модель · GLB','./Other/%D0%9A%D0%BE%D0%BF%D1%8C%D0%B5.glb','finials'],
+  ['pike_glb','Пика','Новая модель · GLB','./Other/%D0%9F%D0%B8%D0%BA%D0%B0.glb','finials'],
+  ['section_glb','Секция ограждения','Новая модель · GLB','./Other/%D0%A1%D0%B5%D0%BA%D1%86%D0%B8%D1%8F.glb','sections'],
+  ['brick_section_glb','Секция с кирпичом','Новая модель · GLB','./Other/%D0%A1%D0%B5%D0%BA%D1%86%D0%B8%D1%8F%D0%9A%D0%B8%D1%80%D0%BF%D0%B8%D1%87.glb','sections'],
+  ['post_glb','Стойка','Новая модель · GLB','./Other/%D0%A1%D1%82%D0%BE%D0%B9%D0%BA%D0%B0.glb','posts'],
+  ['flower_glb','Литой цветок','Новая модель · GLB','./Other/%D0%A6%D0%B2%D0%B5%D1%82%D0%BE%D0%BA.glb','rosettes'],
+  ['ball_glb','Декоративный шар','Новая модель · GLB','./Other/%D0%A8%D0%B0%D1%80.glb','finials'],
+  ['cap_glb','Навершие стойки','Новая модель · GLB','./Other/%D1%88%D0%B0%D0%BF%D0%BA%D0%B0.glb','finials']
  ],
  scroll:[
   ['volute','Волюта','Классическая спираль'],
@@ -941,29 +953,32 @@ const raycaster=new THREE.Raycaster();
 const mouse=new THREE.Vector2();
 
 function loadImportedModel(asset){
- const loader=new FBXLoader();
+ const isGLB=/\\.glb(?:$|\\?)/i.test(asset.path);
+ const loader=isGLB?new GLTFLoader():new FBXLoader();
  const size=Math.max(20,Number(document.querySelector('#newSize').value)||420);
  const button=[...document.querySelectorAll('#catalog .item')].find(b=>b.querySelector('b')?.textContent===asset.name);
  if(button){button.disabled=true;button.querySelector('small').textContent='Загрузка модели…';}
- loader.load(asset.path,object=>{
+ const onLoaded=source=>{
+  const object=source.scene||source;
   object.updateMatrixWorld(true);
   let bounds=new THREE.Box3().setFromObject(object);
   const dimensions=bounds.getSize(new THREE.Vector3());
   const maxDimension=Math.max(dimensions.x,dimensions.y,dimensions.z);
-  if(!Number.isFinite(maxDimension)||maxDimension<=0){alert('Не удалось определить размеры FBX-модели.');return;}
+  if(!Number.isFinite(maxDimension)||maxDimension<=0){alert('Не удалось определить размеры модели.');if(button)button.disabled=false;return;}
   const factor=size/maxDimension;
   object.scale.setScalar(factor);
   object.updateMatrixWorld(true);
   bounds=new THREE.Box3().setFromObject(object);
   const center=bounds.getCenter(new THREE.Vector3());
   object.position.set(-center.x,-center.y+size/2,-center.z+25);
-  // Внутренний масштаб FBX остаётся коэффициентом нормализации.
-  // Пользовательские X/Y/Z применяются к внешней группе и не сбивают исходный размер.
+  // Нормализация хранится внутри исходной модели; пользовательские масштабы применяются к внешней группе.
   const wrapper=new THREE.Group();
   wrapper.name=asset.name;
   wrapper.userData.type=asset.type;
   wrapper.userData.isDecoration=true;
-  wrapper.userData.importedFBX=true;
+  wrapper.userData.importedFBX=!isGLB;
+  wrapper.userData.importedGLB=isGLB;
+  wrapper.userData.importedFormat=isGLB?'GLB':'FBX';
   wrapper.userData.sourcePath=asset.path;
   wrapper.userData.displayColor=document.querySelector('#newMaterial').value;
   wrapper.add(object);
@@ -973,12 +988,14 @@ function loadImportedModel(asset){
   root.add(wrapper);
   selectObject(wrapper);
   updateProperties();
-  if(button){button.disabled=false;button.querySelector('small').textContent='Добавлено в сцену · FBX';}
- },undefined,error=>{
-  console.error('FBX load error:',error);
+  if(button){button.disabled=false;button.querySelector('small').textContent='Добавлено в сцену · '+(isGLB?'GLB':'FBX');}
+ };
+ const onError=error=>{
+  console.error('3D model load error:',error);
   alert('Не удалось загрузить '+asset.name+'. Проверь, что GitHub Pages уже опубликовал файлы.');
   if(button){button.disabled=false;button.querySelector('small').textContent='Ошибка загрузки · повторить';}
- });
+ };
+ loader.load(asset.path,onLoaded,undefined,onError);
 }
 
 function createObject(type){
@@ -1015,7 +1032,7 @@ function renderCatalog(){
   const query=(document.querySelector('#modelSearch').value||'').trim().toLocaleLowerCase('ru');
   const category=document.querySelector('#modelCategory').value;
   const sort=document.querySelector('#modelSort').value;
-  const categoryNames={balusters:'Балясины',finials:'Наконечники',rosettes:'Розетки',cartouches:'Картуши',ornaments:'Орнаменты и соединители'};
+  const categoryNames={balusters:'Балясины',finials:'Пики и навершия',rosettes:'Розетки',cartouches:'Картуши',ornaments:'Орнаменты и соединители',sections:'Секции ограждения',gates:'Калитки и ворота',posts:'Стойки и опоры'};
   const items=catalog.imported.filter(item=>(category==='all'||item[4]===category)&&(!query||(item[1]+' '+item[2]).toLocaleLowerCase('ru').includes(query)));
   items.sort((a,b)=>sort==='nameDesc'?b[1].localeCompare(a[1],'ru'):sort==='category'?(a[4]||'').localeCompare(b[4]||'')||a[1].localeCompare(b[1],'ru'):a[1].localeCompare(b[1],'ru'));
   let previousCategory='';
@@ -1032,7 +1049,7 @@ function renderCatalog(){
    ctx.strokeStyle='#d9aa6c';ctx.fillStyle='#d9aa6c';ctx.lineWidth=2;
    ctx.beginPath();ctx.arc(75,36,23,0,Math.PI*2);ctx.stroke();
    ctx.beginPath();ctx.arc(75,36,14,0,Math.PI*2);ctx.stroke();
-   ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText('FBX / 3D',75,69);
+   ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText(path.toLowerCase().endsWith('.glb')?'GLB':'FBX',75,69);
   });
   if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Ничего не найдено. Измени запрос или категорию.';container.appendChild(empty);}
   return;
