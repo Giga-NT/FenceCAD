@@ -1714,7 +1714,8 @@ document.querySelector('#mirror').addEventListener(
  'click',()=>{
   if(!selected||selected.userData.locked)return;
 
-  selected.rotation.y+=Math.PI;
+  // Настоящее зеркальное отражение относительно локальной вертикальной плоскости.
+  selected.scale.x*=-1;
   updateProperties();
  }
 );
