@@ -52,6 +52,16 @@ aside{min-width:0;overscroll-behavior:contain}
 .accordionGroup>summary::-webkit-details-marker{display:none}
 .accordionGroup>summary:after{content:'＋';position:absolute;right:4px;top:7px;color:#d9aa6c}
 .accordionGroup[open]>summary:after{content:'−'}
+.dimensionPanel{margin:12px 0;padding:10px;background:#171d22;border:1px solid #46515a;border-radius:6px}
+.dimensionPanel>summary,.scaleAdvanced>summary{cursor:pointer;color:#d9aa6c;font-size:12px;font-weight:bold;padding:5px 0;min-height:28px}
+.dimensionGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.dimensionGrid label{min-width:0;margin:7px 0 2px;font-size:10px}
+.dimensionGrid input{padding:9px 5px;text-align:center;font-size:16px;font-weight:bold}
+.dimensionHint{font-size:10px;color:#aab3b9;line-height:1.4;margin:7px 0}
+.fitButton{width:100%;min-height:46px;background:#715536;border-color:#a47b4d;font-weight:bold}
+.scaleAdvanced{margin-top:8px;border-top:1px solid #414a51;padding-top:5px}
+@media(max-width:900px){.dimensionPanel{padding:12px}.dimensionGrid{gap:6px}.dimensionGrid label{font-size:11px}.dimensionGrid input{min-height:48px;padding:8px 3px}.fitButton{min-height:50px;font-size:14px}}
+
 .panelBackdrop{display:none}
 @media(max-width:900px){
  body{overflow:hidden}
@@ -263,12 +273,23 @@ aside{min-width:0;overscroll-behavior:contain}
 </div>
 </div>
 
-<label>Масштаб по осям</label>
-<div class="row">
-<div><label>X</label><input id="scaleX" type="number" step=".1" value="1"></div>
-<div><label>Y</label><input id="scaleY" type="number" step=".1" value="1"></div>
-<div><label>Z</label><input id="scaleZ" type="number" step=".1" value="1"></div>
-</div>
+<details class="dimensionPanel" open>
+ <summary>Размеры детали · мм</summary>
+ <div class="dimensionGrid">
+  <label>Ширина X<input id="dimX" type="number" min="1" step="1" inputmode="decimal"></label>
+  <label>Высота Y<input id="dimY" type="number" min="1" step="1" inputmode="decimal"></label>
+  <label>Глубина Z<input id="dimZ" type="number" min="1" step="1" inputmode="decimal"></label>
+ </div>
+ <div class="dimensionHint" id="dimensionHint">Размеры по осям детали, точность 1 мм.</div>
+ <button id="fitToContour" type="button" class="fitButton">Вписать в контур секции</button>
+ <details class="scaleAdvanced"><summary>Дополнительно: масштаб</summary>
+  <div class="row">
+   <div><label>X</label><input id="scaleX" type="number" step=".1" value="1"></div>
+   <div><label>Y</label><input id="scaleY" type="number" step=".1" value="1"></div>
+   <div><label>Z</label><input id="scaleZ" type="number" step=".1" value="1"></div>
+  </div>
+ </details>
+</details>
 
 <label>Материал элемента</label>
 <select id="objectMaterial"><option value="dark">Чёрная сталь</option><option value="bronze">Бронза</option><option value="silver">Графит</option><option value="gold">Латунь</option></select>
@@ -1227,6 +1248,10 @@ function makeFrame(){
  const railD=Math.max(15,Math.min(120,Number(document.querySelector("#railDepth").value)||50));
  const postShape=document.querySelector("#postShape").value;
  const railShape=document.querySelector("#railShape").value;
+ frame.userData.width=w;
+ frame.userData.height=h;
+ frame.userData.railHeight=railH;
+ frame.userData.postWidth=postW;
 
  // Стойки
  createBeam(frame,
@@ -1337,6 +1362,32 @@ function selectObject(object){
  updateProperties();
 }
 
+function measureSelectedDimensions(){
+ if(!selected)return new THREE.Vector3();
+ const rotation=selected.rotation.clone();
+ selected.rotation.set(0,0,0);
+ selected.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(selected);
+ const dimensions=bounds.getSize(new THREE.Vector3());
+ selected.rotation.copy(rotation);
+ selected.updateMatrixWorld(true);
+ return dimensions;
+}
+
+function setSelectedDimensions(target){
+ if(!selected)return;
+ const current=measureSelectedDimensions();
+ const values=['x','y','z'];
+ values.forEach(axis=>{
+  const wanted=Number(target[axis]);
+  if(Number.isFinite(wanted)&&wanted>0&&current[axis]>0){
+   selected.scale[axis]*=wanted/current[axis];
+  }
+ });
+ selected.updateMatrixWorld(true);
+ updateProperties();
+}
+
 function updateProperties(){
  if(!selected)return;
 
@@ -1351,6 +1402,12 @@ function updateProperties(){
  document.querySelector('#scaleX').value=selected.scale.x.toFixed(2);
  document.querySelector('#scaleY').value=selected.scale.y.toFixed(2);
  document.querySelector('#scaleZ').value=selected.scale.z.toFixed(2);
+ const dimensions=measureSelectedDimensions();
+ document.querySelector('#dimX').value=Math.max(1,Math.round(dimensions.x));
+ document.querySelector('#dimY').value=Math.max(1,Math.round(dimensions.y));
+ document.querySelector('#dimZ').value=Math.max(1,Math.round(dimensions.z));
+ document.querySelector('#dimensionHint').textContent=selected.userData.importedFBX?'Габариты модели после нормализации, в мм.':'Фактические габариты выбранной детали, в мм.';
+ document.querySelector('#fitToContour').disabled=!(frame&&selected!==frame);
  document.querySelector('#objectMaterial').value=selected.userData.displayColor||'dark';
 }
 
@@ -1378,6 +1435,28 @@ function applyProperties(){
  const sz=readScale('scaleZ');
  selected.scale.set(sx,sy,sz);
 }
+
+['dimX','dimY','dimZ'].forEach((id,index)=>{
+ document.querySelector('#'+id).addEventListener('change',()=>{
+  const target=measureSelectedDimensions();
+  target[['x','y','z'][index]]=Number(document.querySelector('#'+id).value);
+  setSelectedDimensions(target);
+ });
+});
+
+document.querySelector('#fitToContour').addEventListener('click',()=>{
+ if(!selected||!frame||selected===frame)return;
+ const railH=frame.userData.railHeight||50;
+ const bottom=railH,top=(frame.userData.height||1500)-railH;
+ const targetHeight=top-bottom;
+ if(targetHeight<=0)return;
+ const dims=measureSelectedDimensions();
+ setSelectedDimensions(new THREE.Vector3(dims.x,targetHeight,dims.z));
+ const box=new THREE.Box3().setFromObject(selected);
+ selected.position.y+=(bottom+top)/2-(box.min.y+box.max.y)/2;
+ selected.position.x=THREE.MathUtils.clamp(selected.position.x,-(frame.userData.width||2500)/2+50,(frame.userData.width||2500)/2-50);
+ updateProperties();
+});
 
 [
  'objName','px','py','pz','rot','scaleX','scaleY','scaleZ'
