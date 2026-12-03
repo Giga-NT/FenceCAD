@@ -1796,8 +1796,15 @@ function buildFenceLine(){
       leaf.position.x=hingeLeft?leafWidth/2:-leafWidth/2;
       pivot.position.x=hingeLeft?-item.width/2:item.width/2;
       pivot.add(leaf);
+      pivot.userData.isGateLeafPivot=true;
+      pivot.userData.hingeSide=hingeSide;
       pivot.userData.closedRotation=0;
-      pivot.userData.openRotation=(itemOpening==='inward'?1:-1)*(hingeLeft?1:-1)*THREE.MathUtils.degToRad(82);
+      // Калитка открывается на сторону установки петель (+Z):
+      // при левых петлях вращение отрицательное, при правых — положительное.
+      // Для ворот сохраняем прежнее управление направлением "внутрь/наружу".
+      pivot.userData.openRotation=isWicket
+       ?(hingeLeft?-1:1)*THREE.MathUtils.degToRad(82)
+       :(itemOpening==='inward'?1:-1)*(hingeLeft?1:-1)*THREE.MathUtils.degToRad(82);
       piece.add(pivot);
      }
      disposeObject(leafSource);
@@ -2181,11 +2188,20 @@ function toggleGate(gate){
  const opening=!gate.userData.gateIsOpen;
  const width=Number(gate.userData.gateWidth)||0;
  if(gate.userData.gateMechanism==='swing'){
-  const leaves=gate.children.filter(child=>child.name.startsWith('Створка '));
+  const leaves=[];
+  gate.traverse(child=>{
+   if(child.userData?.isGateLeafPivot)leaves.push(child);
+  });
+  // Совместимость с уже созданными элементами старой структуры.
+  if(!leaves.length)gate.children.forEach(child=>{
+   if(child.name?.startsWith('Створка '))leaves.push(child);
+  });
   if(!leaves.length)return;
   leaves.forEach(leaf=>{
-   leaf.rotation.y=opening?leaf.userData.openRotation:leaf.userData.closedRotation;
+   leaf.rotation.set(0,opening?leaf.userData.openRotation:leaf.userData.closedRotation,0);
+   leaf.updateMatrix();
   });
+  gate.updateMatrixWorld(true);
   gate.userData.gateIsOpen=opening;
   return;
  }
