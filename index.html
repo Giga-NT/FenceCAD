@@ -1062,6 +1062,8 @@ const catalog={
   ['fbx_rosette27','Розетка R27','Петергоф · FBX','./Rozetki/r27%20Petergof.FBX','rosettes'],
   ['barrier_fbx','Ограждение Barrier','Новая модель · FBX','./Baliasiny/barrier.FBX','sections'],
   ['gate_glb','Калитка','Новая модель · GLB','./Other/%D0%9A%D0%B0%D0%BB%D0%B8%D1%82%D0%BA%D0%B0.glb','gates'],
+  ['swing_gate_left_glb','Левая створка распашных ворот','Новая модель · GLB','./detail/%D0%9B%D0%B5%D0%B2%D0%B0%D1%8F%D0%A1%D1%82%D0%B2%D0%BE%D1%80%D0%BA%D0%B0.glb','gates'],
+  ['swing_gate_right_glb','Правая створка распашных ворот','Новая модель · GLB','./detail/%D0%9F%D1%80%D0%B0%D0%B2%D0%B0%D1%8F%D0%A1%D1%82%D0%B2%D0%BE%D1%80%D0%BA%D0%B0.glb','gates'],
   ['grille_glb','Кованая решётка','Новая модель · GLB','./Other/%D0%9A%D0%BE%D0%B2%D0%BA%D0%B0%D1%80%D0%B5%D1%88%D0%B5%D1%82%D0%BA%D0%B0.glb','ornaments'],
   ['spear_glb','Кованое копьё','Новая модель · GLB','./Other/%D0%9A%D0%BE%D0%BF%D1%8C%D0%B5.glb','finials'],
   ['pike_glb','Пика','Новая модель · GLB','./Other/%D0%9F%D0%B8%D0%BA%D0%B0.glb','finials'],
@@ -1951,43 +1953,7 @@ function makeFrame(){
  updateProperties();
 }
 
-const swingGateModelPaths={left:'./detail/%D0%9B%D0%B5%D0%B2%D0%B0%D1%8F%D0%A1%D1%82%D0%B2%D0%BE%D1%80%D0%BA%D0%B0.glb',right:'./detail/%D0%9F%D1%80%D0%B0%D0%B2%D0%B0%D1%8F%D0%A1%D1%82%D0%B2%D0%BE%D1%80%D0%BA%D0%B0.glb'};
-const swingGateModelCache={};
-async function loadSwingGateModel(side){
- if(!swingGateModelCache[side]){
-  swingGateModelCache[side]=new GLTFLoader().loadAsync(swingGateModelPaths[side]).then(gltf=>{
-   const model=gltf.scene||gltf.scenes?.[0];
-   if(!model)throw new Error('В GLB не найдена 3D-сцена: '+side);
-   model.updateMatrixWorld(true);
-   model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
-   return model;
-  }).catch(error=>{delete swingGateModelCache[side];throw error;});
- }
- return swingGateModelCache[side];
-}
-function makeSwingGateLeaf(template,leafWidth,height,hingeSide){
- const model=cloneIndependent(template);
- model.updateMatrixWorld(true);
- const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
- if(size.x<=0||size.y<=0)throw new Error('У модели створки неверные габариты.');
- const sx=leafWidth/size.x,sy=height/size.y;
- model.scale.set(sx,sy,Math.min(sx,sy));
- model.updateMatrixWorld(true);
- const fitted=new THREE.Box3().setFromObject(model),center=fitted.getCenter(new THREE.Vector3());
- model.position.set(-center.x,-fitted.min.y,-center.z);
- const pivot=new THREE.Group();
- pivot.name=(hingeSide==='left'?'Левая':'Правая')+' створка распашных ворот';
- pivot.userData.isGateLeafPivot=true;
- pivot.userData.hingeSide=hingeSide;
- pivot.userData.closedRotation=0;
- pivot.userData.openRotation=(hingeSide==='left'?-1:1)*THREE.MathUtils.degToRad(82);
- model.position.x=hingeSide==='left'?leafWidth/2:-leafWidth/2;
- pivot.position.x=hingeSide==='left'?-leafWidth/2:leafWidth/2;
- pivot.add(model);
- return pivot;
-}
-
-async function buildFenceLine(){
+function buildFenceLine(){
  // Убираем одиночную стартовую секцию, чтобы она не перекрывала элементы новой линии.
  root.children.filter(child=>child.userData.isFrame).forEach(child=>{
   root.remove(child);disposeObject(child);
@@ -2027,14 +1993,6 @@ async function buildFenceLine(){
  const wicketHinge=document.querySelector('#lineWicketHinge').value;
  const wicketLeaves=document.querySelector('#lineWicketLeaves')?.value==='double'?2:1;
  const slidingSide=document.querySelector('#lineSlidingSide').value;
- const needsSwingGateModels=gateWidth>0&&gateMechanism==='swing';
- let swingGateModels=null;
- if(needsSwingGateModels){
-  const result=document.querySelector('#lineBuilderResult');
-  result.textContent='Загружаю модели створок ворот…';
-  try{swingGateModels={left:await loadSwingGateModel('left'),right:await loadSwingGateModel('right')};}
-  catch(error){console.error('Swing gate model load error:',error);result.textContent='Не удалось загрузить модели створок: '+error.message;alert('Не удалось загрузить модели распашных ворот. Проверь файлы в папке detail.');return;}
- }
  const previousType=productType;
  const previousWidth=document.querySelector('#panelW').value;
  const previousHeight=document.querySelector('#panelH').value;
@@ -2080,28 +2038,26 @@ async function buildFenceLine(){
      // Створки закреплены на неподвижных крайних столбах и вращаются от внешних петель навстречу друг другу.
      const leafCount=isWicket?wicketLeaves:(item.width<=2000?1:2);
      const leafWidth=item.width/leafCount;
-     let leafSource=null;
-     if(!swingGateModels||isWicket){
-      if(leafCount===2){
-       document.querySelector('#panelW').value=String(leafWidth);
-       makeFrame();
-       leafSource=cloneIndependent(frame);
-      }else leafSource=cloneIndependent(piece);
+     let leafSource;
+     if(leafCount===2){
+      document.querySelector('#panelW').value=String(leafWidth);
+      makeFrame();
+      leafSource=cloneIndependent(frame);
+     }else{
+      leafSource=cloneIndependent(piece);
      }
      // cloneIndependent копирует мировое положение исходной детали. Внутри pivot створка
      // должна иметь только локальные координаты, иначе после поворота линии её уносит.
-     if(leafSource){
-      leafSource.position.set(0,0,0);
-      leafSource.rotation.set(0,0,0);
-      leafSource.scale.set(1,1,1);
-      // Вложенная геометрия створки не является отдельной калиткой.
-      // Иначе hitScene/getSelectedFencePiece находят её раньше внешней группы,
-      // а toggleGate не видит родительский поворотный шарнир.
-      leafSource.userData.isFencePiece=false;
-      delete leafSource.userData.productType;
-      piece.children.forEach(child=>disposeObject(child));
-      piece.clear();
-     }
+     leafSource.position.set(0,0,0);
+     leafSource.rotation.set(0,0,0);
+     leafSource.scale.set(1,1,1);
+     // Вложенная геометрия створки не является отдельной калиткой.
+     // Иначе hitScene/getSelectedFencePiece находят её раньше внешней группы,
+     // а toggleGate не видит родительский поворотный шарнир.
+     leafSource.userData.isFencePiece=false;
+     delete leafSource.userData.productType;
+     piece.children.forEach(child=>disposeObject(child));
+     piece.clear();
      const postMaterial=material(colors.dark||0x30363b);
      const supportWidth=Math.max(40,Number(document.querySelector('#postWidth').value)||80);
      const fixedPostXs=isWicket
@@ -2115,14 +2071,6 @@ async function buildFenceLine(){
       piece.add(support);
      });
      for(let leafIndex=0;leafIndex<leafCount;leafIndex++){
-      const hingeSide=isWicket?(wicketLeaves===2?(leafIndex===0?'left':'right'):wicketHinge):(leafIndex===0?'left':'right');
-      if(swingGateModels&&!isWicket){
-       const template=leafCount===1?swingGateModels.left:swingGateModels[hingeSide];
-       const pivot=makeSwingGateLeaf(template,leafWidth,height,hingeSide);
-       pivot.userData.openRotation=(itemOpening==='inward'?1:-1)*(hingeSide==='left'?1:-1)*THREE.MathUtils.degToRad(82);
-       piece.add(pivot);
-       continue;
-      }
       const pivot=new THREE.Group();
       pivot.name='Створка '+(leafIndex+1)+' распашных ворот';
       const leaf=cloneIndependent(leafSource);
@@ -2131,6 +2079,7 @@ async function buildFenceLine(){
       leaf.userData.isFencePiece=false;
       delete leaf.userData.productType;
       // Наружный боковой столб остаётся неподвижным на опоре; на створке удаляем его дубль.
+      const hingeSide=isWicket?(wicketLeaves===2?(leafIndex===0?'left':'right'):wicketHinge):(leafIndex===0?'left':'right');
       const hingePost=leaf.children.find(child=>child.userData.framePost===hingeSide);
       if(hingePost){leaf.remove(hingePost);disposeObject(hingePost);}
       const hingeLeft=hingeSide==='left';
@@ -2148,7 +2097,7 @@ async function buildFenceLine(){
        :(itemOpening==='inward'?1:-1)*(hingeLeft?1:-1)*THREE.MathUtils.degToRad(82);
       piece.add(pivot);
      }
-     if(leafSource)disposeObject(leafSource);
+     disposeObject(leafSource);
      piece.userData.gateLeafCount=leafCount;
      piece.userData.slidingSide=slidingSide;
      // Центр группы совпадает с центром проёма; петли створок заданы от его краёв.
