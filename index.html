@@ -1647,6 +1647,8 @@ function makeFrame(){
  }
 
  frame.add(bars);
+ // Каждый конструктивный меш можно выбирать и редактировать отдельно.
+ frame.traverse(child=>{if(child.isMesh)child.userData.isSelectablePart=true;});
  frame.userData.infillCount=barCount;
  frame.userData.infillPitch=barCount>0?pitch:null;
 
@@ -1657,6 +1659,11 @@ function makeFrame(){
 }
 
 function buildFenceLine(){
+ // Убираем одиночную стартовую секцию, чтобы она не перекрывала элементы новой линии.
+ root.children.filter(child=>child.userData.isFrame).forEach(child=>{
+  root.remove(child);disposeObject(child);
+  if(frame===child)frame=null;
+ });
  const sectionCount=Math.max(0,Math.min(40,Math.floor(Number(document.querySelector('#lineSectionCount').value)||0)));
  const sectionWidth=Math.max(300,Math.min(6000,Number(document.querySelector('#lineSectionWidth').value)||2500));
  const gateWidth=Math.max(0,Math.min(6000,Number(document.querySelector('#lineGateWidth').value)||0));
@@ -1800,11 +1807,20 @@ function updateSelectionHelper(){
  selectedHelper=new THREE.BoxHelper(selected,selected.userData.locked?0xff4545:0x35e889);
  selectedHelper.material.depthTest=false;selectedHelper.material.transparent=true;selectedHelper.material.opacity=1;selectedHelper.renderOrder=999;scene.add(selectedHelper);
 }
+function getSelectedFencePiece(object=selected){
+ let node=object;
+ while(node&&node!==root){
+  if(node.userData?.isFencePiece)return node;
+  node=node.parent;
+ }
+ return null;
+}
 function refreshSelectionTools(){
  const tools=document.querySelector('#selectionTools'),status=document.querySelector('#selectionStatus'),lock=document.querySelector('#lockElement'),move=document.querySelector('#moveMode'),applyAll=document.querySelector('#applyDecorToAll');
  if(!selected){tools.style.display='none';return;}
  tools.style.display='block';
- if(applyAll)applyAll.style.display=selected.userData.isFencePiece&&selected.userData.productType==='section'?'block':'none';
+ const owningPiece=getSelectedFencePiece();
+ if(applyAll)applyAll.style.display=owningPiece?.userData.productType==='section'?'block':'none';
  const locked=!!selected.userData.locked;
  status.textContent=(locked?'ЗАКРЕПЛЕНО · ':'ВЫБРАНО · ')+selected.name;status.classList.toggle('locked',locked);
  lock.textContent=locked?'Открепить':'Закрепить';lock.classList.toggle('locked',locked);
@@ -1838,7 +1854,7 @@ function setSelectedDimensions(target){
   }
  });
  selected.updateMatrixWorld(true);
- updateProperties();updateSelectionHelper();
+ updateProperties();updateSelectionHelper();fitSceneWhenReady();
 }
 
 function updateProperties(){
@@ -1890,7 +1906,9 @@ function applyProperties(){
  const sx=readScale('scaleX');
  const sy=readScale('scaleY');
  const sz=readScale('scaleZ');
+ const scaleChanged=Math.abs(selected.scale.x-sx)>1e-8||Math.abs(selected.scale.y-sy)>1e-8||Math.abs(selected.scale.z-sz)>1e-8;
  selected.scale.set(sx,sy,sz);
+ if(scaleChanged)fitSceneWhenReady();
 }
 
 ['dimX','dimY','dimZ'].forEach((id,index)=>{
@@ -1929,14 +1947,15 @@ document.querySelector('#fitToContour').addEventListener('click',()=>{
 // ==========================================
 
 function applySelectedDecorationsToAll(){
- if(!selected?.userData.isFencePiece||selected.userData.productType!=='section')return;
- const line=selected.parent;
+ const sourcePiece=getSelectedFencePiece();
+ if(!sourcePiece||sourcePiece.userData.productType!=='section')return;
+ const line=sourcePiece.parent;
  if(!line?.userData.isFenceLine)return;
- const sourceDecor=selected.children.filter(child=>child.userData.isDecoration);
+ const sourceDecor=sourcePiece.children.filter(child=>child.userData.isDecoration);
  if(!sourceDecor.length){alert('Сначала добавь 3D-модель на выбранную секцию.');return;}
  let count=0;
  line.children.forEach(piece=>{
-  if(piece===selected||!piece.userData.isFencePiece||piece.userData.productType!=='section')return;
+  if(piece===sourcePiece||!piece.userData.isFencePiece||piece.userData.productType!=='section')return;
   piece.children.filter(child=>child.userData.isDecoration).forEach(old=>{
    piece.remove(old);disposeObject(old);
   });
@@ -2020,16 +2039,29 @@ document.querySelector('#objectMaterial').addEventListener('change',event=>{
 // ==========================================
 // ВЫБОР И ПЕРЕМЕЩЕНИЕ: перетаскивание только в явном режиме
 function hitScene(event){
- const rect=canvas.getBoundingClientRect();mouse.x=((event.clientX-rect.left)/rect.width)*2-1;mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);
- const meshes=[];root.traverse(child=>{if(child.isMesh)meshes.push(child);});const hits=raycaster.intersectObjects(meshes,false);if(!hits.length)return null;
+ const rect=canvas.getBoundingClientRect();
+ if(!rect.width||!rect.height)return null;
+ mouse.x=((event.clientX-rect.left)/rect.width)*2-1;
+ mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;
+ raycaster.setFromCamera(mouse,camera);
+ const meshes=[];
+ root.traverse(child=>{if(child.isMesh&&child.visible)meshes.push(child);});
+ const hits=raycaster.intersectObjects(meshes,false);
+ if(!hits.length)return null;
  const mesh=hits[0].object;
- // В конструкторе линии выбираем конкретный пролёт, а не всю линию целиком.
- let node=mesh;
- while(node&&node.parent&&!node.parent.userData?.isFenceLine&&node.parent!==root)node=node.parent;
- if(node?.parent?.userData?.isFenceLine)return node;
- let ancestor=mesh.parent;while(ancestor&&ancestor!==root&&!ancestor.userData?.isUploadedModel)ancestor=ancestor.parent;
- if(ancestor?.userData?.isUploadedModel)return mesh;
- let object=mesh;while(object.parent&&object.parent!==root&&!object.userData.isSelectablePart)object=object.parent;return object.parent===root||object.userData.isSelectablePart?object:null;
+ // Alt-клик выбирает секцию целиком; обычный клик — отдельную деталь или декор.
+ let piece=null,decoration=null,part=null,uploaded=null;
+ for(let node=mesh;node&&node!==root;node=node.parent){
+  if(node.userData?.isFencePiece&&!piece)piece=node;
+  if(node.userData?.isDecoration&&!decoration)decoration=node;
+  if(node.userData?.isSelectablePart&&!part)part=node;
+  if(node.userData?.isUploadedModel&&!uploaded)uploaded=node;
+ }
+ if(event.altKey&&piece)return piece;
+ if(decoration)return decoration;
+ if(uploaded)return mesh;
+ if(part)return part;
+ return piece||null;
 }
 const dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0),dragPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3();let dragging=false,dragPointerId=null;
 canvas.addEventListener('pointerdown',event=>{
