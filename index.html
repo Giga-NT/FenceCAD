@@ -529,10 +529,28 @@ scene.add(fill);
 const root=new THREE.Group();
 scene.add(root);
 
-const grid=new THREE.GridHelper(
- 6000,60,0x687780,0x414b52
-);
+let grid=new THREE.GridHelper(6000,60,0x687780,0x414b52);
 scene.add(grid);
+function updateGroundGrid(){
+ const bounds=new THREE.Box3().setFromObject(root);
+ let centerX=0,centerZ=0,spanX=6000,spanZ=6000;
+ if(!bounds.isEmpty()){
+  centerX=(bounds.min.x+bounds.max.x)/2;
+  centerZ=(bounds.min.z+bounds.max.z)/2;
+  spanX=Math.max(1000,bounds.max.x-bounds.min.x);
+  spanZ=Math.max(1000,bounds.max.z-bounds.min.z);
+ }
+ const size=Math.max(6000,Math.ceil(Math.max(spanX,spanZ)*1.25/1000)*1000);
+ const divisions=Math.max(60,Math.min(400,Math.round(size/100)));
+ const visible=showGrid;
+ scene.remove(grid);
+ grid.geometry.dispose();
+ if(Array.isArray(grid.material))grid.material.forEach(m=>m.dispose());else grid.material.dispose();
+ grid=new THREE.GridHelper(size,divisions,0x687780,0x414b52);
+ grid.position.set(centerX,-1,centerZ);
+ grid.visible=visible;
+ scene.add(grid);
+}
 
 const colors={
  dark:0x252a2d,
@@ -1880,6 +1898,7 @@ function makeFrame(){
  frame.userData.infillPitch=barCount>0?pitch:null;
 
  root.add(frame);
+ updateGroundGrid();
 
  selectObject(null);
  updateProperties();
@@ -2070,6 +2089,14 @@ function reflowFenceLine(line){
    piece.position.copy(cursor).addScaledVector(direction,width/2);
    piece.rotation.y=heading;
   }
+  // Жёстко выравниваем самый нижний участок геометрии по общей плоскости Y=0.
+  // Это работает и для импортированных моделей с произвольным origin/pivot.
+  piece.updateMatrixWorld(true);
+  const pieceBounds=new THREE.Box3().setFromObject(piece);
+  if(!pieceBounds.isEmpty()&&Number.isFinite(pieceBounds.min.y)){
+   piece.position.y-=pieceBounds.min.y;
+   piece.updateMatrixWorld(true);
+  }
   piece.userData.lineItemIndex=index;
   if(piece.userData.productType==='gate'||piece.userData.productType==='wicket'){
    piece.userData.gateBasePosition=piece.position.clone();
@@ -2080,6 +2107,7 @@ function reflowFenceLine(line){
   heading+=Number(piece.userData.turnAfterAngle)||0;
  });
  line.updateMatrixWorld(true);
+ updateGroundGrid();
  if(selected&&getSelectedFencePiece()?.parent===line){updateProperties();updateSelectionHelper();}
  document.querySelector('#lineBuilderResult').textContent='Линия обновлена: '+line.children.length+' элементов · длина по секциям '+Math.round(cursor.length)+' мм.';
 }
