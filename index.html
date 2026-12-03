@@ -1941,9 +1941,13 @@ function refreshSelectionTools(){
  tools.style.display='block';
  const owningPiece=getSelectedFencePiece();
  if(applyAll)applyAll.style.display=owningPiece?.userData.productType==='section'?'block':'none';
- const isWicket=owningPiece?.userData.productType==='wicket';
- if(gateButton){gateButton.style.display=isWicket?'block':'none';gateButton.textContent=owningPiece?.userData.gateIsOpen?'Закрыть калитку':'Открыть калитку';}
- if(gateStatus)gateStatus.style.display=isWicket?'block':'none';
+ const isWicket=!!owningPiece&&owningPiece.userData.productType==='wicket';
+ if(gateButton){
+  gateButton.hidden=!isWicket;
+  gateButton.style.display=isWicket?'block':'none';
+  gateButton.textContent=owningPiece?.userData.gateIsOpen?'Закрыть калитку':'Открыть калитку';
+ }
+ if(gateStatus){gateStatus.hidden=!isWicket;gateStatus.style.display=isWicket?'block':'none';}
  const locked=!!selected.userData.locked;
  status.textContent=(locked?'ЗАКРЕПЛЕНО · ':'ВЫБРАНО · ')+selected.name;status.classList.toggle('locked',locked);
  lock.textContent=locked?'Открепить':'Закрепить';lock.classList.toggle('locked',locked);
@@ -2188,6 +2192,9 @@ function hitScene(event){
  if(event.altKey&&piece)return piece;
  if(decoration)return decoration;
  if(uploaded)return mesh;
+ // Ворота и калитка всегда выбираются целиком: не отдаём клик отдельной
+ // стойке/петле/мешу, иначе инструменты управления створкой теряются.
+ if(piece&&['gate','wicket'].includes(piece.userData.productType))return piece;
  if(part)return part;
  return piece||null;
 }
