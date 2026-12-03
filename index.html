@@ -2179,6 +2179,12 @@ function buildFenceLine(){
   if(!Number.isInteger(index)||index<0||index>=line.children.length)return;
   const generated=line.children[index];
   if(!generated?.userData?.isFencePiece||generated.userData.productType!==type)return;
+  // Перед возвратом библиотечной модели переносим параметры текущей сборки.
+  // Иначе у неё остаётся старый turnAfterAngle и загиб линии теряется.
+  piece.userData.turnAfterAngle=Number(generated.userData.turnAfterAngle)||0;
+  piece.userData.nominalWidth=Number(generated.userData.nominalWidth)||piece.userData.nominalWidth;
+  piece.userData.nominalHeight=Number(generated.userData.nominalHeight)||piece.userData.nominalHeight;
+  piece.userData.sectionIndex=generated.userData.sectionIndex;
   line.remove(generated);disposeObject(generated);
   piece.userData.lineItemIndex=index;
   piece.userData.stableElementId=piece.userData.stableElementId||THREE.MathUtils.generateUUID();
