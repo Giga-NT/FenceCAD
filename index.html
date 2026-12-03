@@ -1205,6 +1205,7 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
  // Проверяем совместимость до показа диалога подгонки. Одинарная модель
  // не должна попадать на двойную калитку/ворота и наоборот; откатный механизм
  // не принимает распашные полотна.
+ const modelId=wrapper.userData?.catalogId||wrapper.userData?.type||'';
  const modelLeafCount=wrapper.userData?.isPairedSwingGate?2:1;
  const incompatible=targets.find(target=>{
   const type=target.userData?.productType;
@@ -1213,14 +1214,23 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
   let actualCount=0;
   target.traverse(child=>{if(child.userData?.isGateLeafPivot)actualCount++;});
   const expectedCount=Number(target.userData?.gateLeafCount)||actualCount||1;
-  return expectedCount!==modelLeafCount;
+  // Левая/правая створка — половина ворот, не самостоятельная модель калитки.
+  if(['swing_gate_left_glb','swing_gate_right_glb'].includes(modelId))return true;
+  if(expectedCount!==modelLeafCount)return true;
+  // Для одинарной конструкции используем цельную модель калитки;
+  // для двойной — только согласованный комплект левой и правой створок.
+  if(expectedCount===1&&modelId!=='gate_glb')return true;
+  if(expectedCount===2&&modelId!=='swing_gate_pair')return true;
+  return false;
  });
  if(incompatible){
   const type=incompatible.userData.productType==='wicket'?'калитка':'ворота';
   const expected=Number(incompatible.userData.gateLeafCount)||(()=>{let n=0;incompatible.traverse(child=>{if(child.userData?.isGateLeafPivot)n++;});return n||1;})();
   const reason=incompatible.userData.gateMechanism==='sliding'
    ?'Откатная конструкция не совместима с распашными створками.'
-   :'Выбрана '+(expected===1?'одинарная':'двойная')+' конструкция '+type+', а загруженная модель содержит '+modelLeafCount+' '+(modelLeafCount===1?'створку.':'створки.');
+   :(['swing_gate_left_glb','swing_gate_right_glb'].includes(modelId)
+     ?'Отдельная левая или правая створка не заменяет всю калитку/ворота. Выбери цельную модель или комплект из двух створок.'
+     :'Для '+(expected===1?'одинарной':'двойной')+' конструкции '+type+' выбери '+(expected===1?'цельную модель «Калитка».':'комплект «Распашные ворота · комплект из 2 створок».'));
   alert(reason+' Выбери модель с таким же количеством створок или измени конфигурацию конструкции.');
   pendingSectionReplacement=null;disposeObject(wrapper);
   if(button){button.disabled=false;const small=button.querySelector('small');if(small)small.textContent='Модель не подходит к конфигурации';}
@@ -1360,7 +1370,7 @@ function loadImportedModel(asset){
    });
    pair.updateMatrixWorld(true);
    const wrapper=new THREE.Group();wrapper.name=asset.name;
-   wrapper.userData.type=asset.type;wrapper.userData.isDecoration=true;wrapper.userData.importedGLB=true;
+   wrapper.userData.type=asset.type;wrapper.userData.catalogId=asset.type;wrapper.userData.isDecoration=true;wrapper.userData.importedGLB=true;
    wrapper.userData.importedFormat='GLB';wrapper.userData.sourcePath=paths.left+'|'+paths.right;
    wrapper.userData.isPairedSwingGate=true;wrapper.userData.displayColor=document.querySelector('#newMaterial').value;
    wrapper.add(pair);wrapper.traverse(child=>{if(child.isMesh){child.castShadow=true;child.receiveShadow=true;}});
@@ -1395,6 +1405,7 @@ function loadImportedModel(asset){
   const wrapper=new THREE.Group();
   wrapper.name=asset.name;
   wrapper.userData.type=asset.type;
+  wrapper.userData.catalogId=asset.type;
   wrapper.userData.isDecoration=true;
   wrapper.userData.importedFBX=!isGLB;
   wrapper.userData.importedGLB=isGLB;
@@ -1654,7 +1665,23 @@ function renderCatalog(){
   const sort=document.querySelector('#modelSort').value;
   const categoryNames={balusters:'Балясины',finials:'Пики и навершия',rosettes:'Розетки и литые детали',cartouches:'Картуши',ornaments:'Орнаменты и решётки',sections:'Секции ограждения',gates:'Калитки и ворота',posts:'Стойки и опоры',details:'Детали ковки'};
   const categoryOrder=['sections','gates','posts','balusters','finials','rosettes','cartouches','ornaments','details'];
-  const items=catalog.imported.filter(item=>(category==='all'||item[4]===category)&&(!query||(item[1]+' '+item[2]).toLocaleLowerCase('ru').includes(query)));
+  const pendingTargets=(Array.isArray(pendingSectionReplacement)?pendingSectionReplacement:[pendingSectionReplacement]).filter(Boolean);
+  const gateTarget=pendingTargets.find(target=>['gate','wicket'].includes(target.userData?.productType));
+  const expectedGateLeaves=gateTarget?(Number(gateTarget.userData?.gateLeafCount)||(()=>{let count=0;gateTarget.traverse(child=>{if(child.userData?.isGateLeafPivot)count++;});return count||1;})()):0;
+  const items=catalog.imported.filter(item=>{
+   if(category!=='all'&&item[4]!==category)return false;
+   if(query&&!(item[1]+' '+item[2]).toLocaleLowerCase('ru').includes(query))return false;
+   // В режиме замены ворот/калитки показываем только целые модели нужной конфигурации.
+   // Отдельные левая/правая половины — детали комплекта, не самостоятельные калитки.
+   if(gateTarget){
+    const id=item[0];
+    if(id==='swing_gate_left_glb'||id==='swing_gate_right_glb')return false;
+    if(expectedGateLeaves===1&&id==='swing_gate_pair')return false;
+    if(expectedGateLeaves===2&&id==='gate_glb')return false;
+    if(!['gate_glb','swing_gate_pair'].includes(id))return false;
+   }
+   return true;
+  });
   items.sort((a,b)=>sort==='nameDesc'?b[1].localeCompare(a[1],'ru'):sort==='category'?(categoryOrder.indexOf(a[4])-categoryOrder.indexOf(b[4]))||a[1].localeCompare(b[1],'ru'):a[1].localeCompare(b[1],'ru'));
   const groups=categoryOrder.filter(key=>items.some(item=>item[4]===key));
   groups.forEach((group,index)=>{
