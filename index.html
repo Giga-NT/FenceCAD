@@ -1362,8 +1362,8 @@ function loadImportedModel(asset){
     const side=part.side,box=bounds[index],hinge=side==='left'?'left':'right';
     const pivot=new THREE.Group();pivot.name=(side==='left'?'Левая':'Правая')+' створка распашных ворот';
     pivot.userData.isGateLeafPivot=true;pivot.userData.hingeSide=hinge;pivot.userData.hingeAxis='x';
-    pivot.userData.closedRotation=0;const inward=(gate.userData.gateOpening||'inward')==='inward';
-   pivot.userData.openRotation=(inward?(side==='left'?-1:1):(side==='left'?1:-1))*THREE.MathUtils.degToRad(82);
+    pivot.userData.closedRotation=0;
+    pivot.userData.openRotation=(side==='left'?-1:1)*THREE.MathUtils.degToRad(82);
     const center=box.getCenter(new THREE.Vector3()),content=new THREE.Group();
     content.name='Полотно '+(side==='left'?'левой':'правой')+' створки';
     part.object.position.x=side==='left'?-box.min.x:-box.max.x;
