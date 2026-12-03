@@ -202,10 +202,14 @@ aside{min-width:0;overscroll-behavior:contain}
    <div><label for="lineGateWidth">Ширина ворот, мм</label><input id="lineGateWidth" type="number" min="0" max="6000" value="3500"></div>
    <div><label for="lineWicketWidth">Ширина калитки, мм</label><input id="lineWicketWidth" type="number" min="0" max="2000" value="1000"></div>
    <div><label for="lineHeight">Высота ограждения, мм</label><input id="lineHeight" type="number" min="300" max="4000" value="1500"></div>
+   <div><label for="lineTurnAfter">Поворот после секции №</label><input id="lineTurnAfter" type="number" min="0" max="40" value="0"></div>
+   <div><label for="lineTurnAngle">Угол поворота, °</label><input id="lineTurnAngle" type="number" min="-180" max="180" step="5" value="90"></div>
+   <div><label for="lineGateMechanism">Тип ворот</label><select id="lineGateMechanism"><option value="swing">Распашные</option><option value="sliding">Откатные</option></select></div>
+   <div><label for="lineGateOpening">Открывание распашных</label><select id="lineGateOpening"><option value="inward">Во внутрь участка</option><option value="outward">Наружу участка</option></select></div>
   </div>
   <button id="buildFenceLine" class="primary actionButton"><span>⌁</span> Собрать линию забора</button>
-  <div id="lineBuilderResult" class="simpleHint">Порядок элементов: секции → ворота → калитка. Существующая одиночная секция будет заменена.</div>
-  <p class="simpleHint">Это первый черновик прямой линии без поворотов участка. Ширина ворот или калитки 0 мм отключает этот элемент.</p>
+  <div id="lineBuilderResult" class="simpleHint">Поворот задаётся после указанной секции; 0 — прямая линия. Ворота: выбери механизм и направление открывания.</div>
+  <p class="simpleHint">Ширина ворот или калитки 0 мм отключает этот элемент. Положительный и отрицательный углы задают разные стороны поворота.</p>
  </div>
 </details>
 
@@ -1575,7 +1579,25 @@ function makeFrame(){
 
  // Фурнитура калитки: две петли слева и защёлка с ручкой справа
  if(currentType==='gate'){
+  const mechanism=document.querySelector('#lineGateMechanism')?.value||'swing';
+  const opening=document.querySelector('#lineGateOpening')?.value||'inward';
+  frame.userData.gateMechanism=mechanism;
+  frame.userData.gateOpening=opening;
   const hingeMat=material(0x555d62);
+  if(mechanism==='sliding'){
+   // Направляющая и роликовые опоры визуально отличают откатный механизм.
+   const track=new THREE.Mesh(new THREE.BoxGeometry(w+postW*1.5,24,postD*.8),hingeMat.clone());
+   track.name='Направляющая откатных ворот';
+   track.position.set(0,18,postD/2+24);
+   track.castShadow=true;frame.add(track);
+   [-w*.32,w*.32].forEach(x=>{
+    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(34,34,22,24),hingeMat.clone());
+    wheel.name='Ролик откатных ворот';
+    wheel.rotation.z=Math.PI/2;
+    wheel.position.set(x,railH+18,postD/2+24);
+    wheel.castShadow=true;frame.add(wheel);
+   });
+  }
   const hingeX=-w/2+postW/2;
   const hingeRadius=Math.max(8,Math.min(16,postW*0.16));
   [h*0.22,h*0.78].forEach(y=>{
@@ -1683,7 +1705,11 @@ function buildFenceLine(){
   ...(gateWidth>0?[{type:'gate',width:gateWidth}]:[]),
   ...(wicketWidth>0?[{type:'gate',width:wicketWidth}]:[])
  ];
- let cursor=0,totalBars=0;
+ let cursor=new THREE.Vector3(0,0,0),heading=0,sectionOrdinal=0,totalBars=0;
+ const turnAfter=Math.max(0,Math.floor(Number(document.querySelector('#lineTurnAfter').value)||0));
+ const turnAngle=THREE.MathUtils.degToRad(Math.max(-180,Math.min(180,Number(document.querySelector('#lineTurnAngle').value)||0)));
+ const gateMechanism=document.querySelector('#lineGateMechanism').value;
+ const gateOpening=document.querySelector('#lineGateOpening').value;
  const previousType=productType;
  const previousWidth=document.querySelector('#panelW').value;
  const previousHeight=document.querySelector('#panelH').value;
@@ -1694,14 +1720,24 @@ function buildFenceLine(){
    document.querySelector('#panelW').value=String(item.width);
    makeFrame();
    const piece=cloneIndependent(frame);
-   piece.name=item.type==='gate'?(item.width===wicketWidth&&wicketWidth>0&&index===items.length-1?'Калитка':'Ворота'):'Секция '+(index+1);
-   piece.position.x=cursor+item.width/2;
+   piece.name=item.type==='gate'?(item.width===wicketWidth&&wicketWidth>0&&index===items.length-1?'Калитка':'Ворота'):'Секция '+(sectionOrdinal+1);
+   const direction=new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
+   piece.position.copy(cursor).addScaledVector(direction,item.width/2);
+   piece.rotation.y=heading;
    piece.userData.isFencePiece=true;
    piece.userData.productType=item.type;
    piece.userData.sectionIndex=index+1;
-   cursor+=item.width;
+   if(item.type==='gate'){
+    piece.userData.gateMechanism=gateMechanism;
+    piece.userData.gateOpening=gateOpening;
+    piece.name+=' · '+(gateMechanism==='sliding'?'откатные':'распашные')+(gateMechanism==='swing'?(gateOpening==='inward'?' · внутрь':' · наружу'):'');
+   }else{
+    sectionOrdinal++;
+   }
+   cursor.addScaledVector(direction,item.width);
    totalBars+=Number(frame.userData.infillCount)||0;
    line.add(piece);
+   if(item.type==='section'&&turnAfter>0&&sectionOrdinal===turnAfter)heading+=turnAngle;
   });
  }finally{
   if(frame){root.remove(frame);disposeObject(frame);frame=null;}
@@ -2104,8 +2140,9 @@ function fitScene(){
 
  controls.target.copy(center);
  camera.position.copy(center).addScaledVector(direction,distance);
- camera.near=Math.max(.01,distance-radius*2.5);
- camera.far=Math.max(20000,distance+radius*4);
+ // Маленькая near-плоскость не отсекает модель, когда пользователь сильно приближает камеру.
+ camera.near=Math.max(.01,Math.min(1,distance*.001));
+ camera.far=Math.max(50000,distance+radius*12);
  camera.lookAt(center);
  camera.updateProjectionMatrix();
  controls.update();
@@ -2138,7 +2175,7 @@ document.querySelector('#gridBtn').addEventListener(
 const projectSettingsIds=[
  'panelW','panelH','postWidth','postDepth','railHeight','railDepth',
  'postShape','railShape','barShape','barSize','barSpacing','barCount',
- 'newSize','newThickness','newMaterial','importUnits'
+ 'newSize','newThickness','newMaterial','importUnits','lineSectionCount','lineSectionWidth','lineGateWidth','lineWicketWidth','lineHeight','lineTurnAfter','lineTurnAngle','lineGateMechanism','lineGateOpening'
 ];
 
 function saveProject(){
