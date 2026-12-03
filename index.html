@@ -1290,7 +1290,7 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
   const resultLine=root.children.find(child=>child.userData?.isFenceLine);
   pendingSectionReplacement=null;setWorkspaceMode('fence');
   if(button){button.disabled=false;const small=button.querySelector('small');if(small)small.textContent='Модель применена к '+validTargets.length+' секциям';}
-  const finalSelection=resultLine?.children.find(child=>child.userData?.isFencePiece&&child.userData.productType==='section');
+  const finalSelection=resultLine?.children.find(child=>child.userData?.isFencePiece&&['gate','wicket'].includes(child.userData.productType))||resultLine?.children.find(child=>child.userData?.isFencePiece&&child.userData.productType==='section');
   if(finalSelection)selectObject(finalSelection);
   fitSceneWhenReady();recordHistory();
  };
