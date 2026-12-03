@@ -2338,8 +2338,7 @@ function updateFencePieceDimensionInputs(){
  panel.style.display=inLine?'flex':'none';
  apply.style.display=inLine?'block':'none';
  if(!inLine)return;
- const bounds=new THREE.Box3().setFromObject(piece);
- const size=bounds.getSize(new THREE.Vector3());
+ const size=measureSelectedDimensions();
  document.querySelector('#fencePieceWidth').value=Math.max(1,Math.round(Number(piece.userData.nominalWidth)||size.x));
  document.querySelector('#fencePieceHeight').value=Math.max(1,Math.round(Number(piece.userData.nominalHeight)||size.y));
  document.querySelector('#fencePieceDepth').value=Math.max(1,Math.round(size.z));
