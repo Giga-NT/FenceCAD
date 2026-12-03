@@ -2024,7 +2024,11 @@ function buildFenceLine(){
     piece.userData.gateHeight=height;
     piece.userData.gateDepth=Number(document.querySelector('#postDepth').value)||80;
     piece.userData.gateBasePosition=piece.position.clone();
+    piece.userData.gateClosedPosition=piece.position.toArray();
+    piece.userData.gateOpenPosition=null;
+    piece.userData.gateSlideOffset=null;
     piece.userData.gateIsOpen=false;
+    piece.userData.gateState='closed';
     if(itemMechanism==='swing'){
      // Створки закреплены на неподвижных крайних столбах и вращаются от внешних петель навстречу друг другу.
      const leafCount=isWicket?wicketLeaves:(item.width<=2000?1:2);
@@ -2165,7 +2169,15 @@ function reflowFenceLine(line){
   }
   piece.userData.lineItemIndex=index;
   if(piece.userData.productType==='gate'||piece.userData.productType==='wicket'){
-   if(!piece.userData.gateIsOpen||!piece.userData.gateBasePosition)piece.userData.gateBasePosition=piece.position.clone();
+   const savedClosed=piece.userData.gateClosedPosition;
+   if(!piece.userData.gateIsOpen||!savedClosed){
+    piece.userData.gateBasePosition=piece.position.clone();
+    piece.userData.gateClosedPosition=piece.position.toArray();
+   }else{
+    const closed=Array.isArray(savedClosed)?new THREE.Vector3().fromArray(savedClosed):new THREE.Vector3(savedClosed.x,savedClosed.y,savedClosed.z);
+    piece.userData.gateBasePosition=closed.clone();
+    if(piece.userData.gateMechanism==='sliding'&&Array.isArray(piece.userData.gateSlideOffset))piece.position.copy(closed).add(new THREE.Vector3().fromArray(piece.userData.gateSlideOffset));
+   }
    const warning=piece.userData.slideWarning;
    if(warning)warning.visible=false;
   }
@@ -2871,17 +2883,18 @@ function toggleGate(gate){
   }
   leaves.forEach(leaf=>{
    const hingeLeft=(leaf.userData.hingeSide||gate.userData.wicketHinge||'left')==='left';
-   const openAngle=Number.isFinite(leaf.userData.openRotation)
-    ?leaf.userData.openRotation
-    :(hingeLeft?-1:1)*THREE.MathUtils.degToRad(82);
-   // Устанавливаем абсолютное целевое положение, не накапливая угол.
-   leaf.rotation.set(0,opening?openAngle:0,0);
+   const openAngle=Number.isFinite(leaf.userData.openRotation)?leaf.userData.openRotation:(hingeLeft?-1:1)*THREE.MathUtils.degToRad(82);
+   if(!Array.isArray(leaf.userData.closedRotationEuler))leaf.userData.closedRotationEuler=leaf.rotation.toArray();
+   if(!Array.isArray(leaf.userData.openRotationEuler)){const e=new THREE.Euler(0,openAngle,0);leaf.userData.openRotationEuler=[e.x,e.y,e.z,e.order];}
+   const target=opening?leaf.userData.openRotationEuler:leaf.userData.closedRotationEuler;
+   leaf.rotation.set(target[0],target[1],target[2],target[3]||'XYZ');
    leaf.userData.isOpen=opening;
    leaf.updateMatrix();
   });
   gate.updateMatrixWorld(true);
   gate.userData.gateIsOpen=opening;
   gate.userData.gateState=opening?'open':'closed';
+  gate.userData.gateLeafStates=leaves.map(leaf=>({name:leaf.name,isOpen:opening,rotation:leaf.rotation.toArray()}));
   const noun=gate.userData.productType==='wicket'?'Калитка':'Ворота';
   const button=document.querySelector('#toggleSelectedGate');
   if(button&&getSelectedFencePiece()===gate)button.textContent=(opening?'Закрыть ':'Открыть ')+(noun==='Калитка'?'калитку':'ворота');
@@ -2922,7 +2935,10 @@ function toggleGate(gate){
   }
   // Всегда начинаем от неизменяемой базовой позиции, чтобы повторное
   // переключение/выбор не накапливало смещение откатных ворот.
-  gate.position.copy(gate.userData.gateBasePosition);
+  const closedData=gate.userData.gateClosedPosition||gate.userData.gateBasePosition;
+  const closedPosition=Array.isArray(closedData)?new THREE.Vector3().fromArray(closedData):new THREE.Vector3(closedData.x,closedData.y,closedData.z);
+  gate.userData.gateClosedPosition=closedPosition.toArray();
+  gate.position.copy(closedPosition);
   if(opening){
    const heading=gate.rotation.y||0;
    const alongFence=new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
@@ -2931,6 +2947,11 @@ function toggleGate(gate){
    gate.position.addScaledVector(alongFence,direction*travel);
    // Полотно переводится на направляющую с выбранной стороны забора.
    gate.position.addScaledVector(fenceNormal,sideSign*((Number(gate.userData.gateDepth)||80)/2+24));
+   gate.userData.gateOpenPosition=gate.position.toArray();
+   gate.userData.gateSlideOffset=gate.position.clone().sub(closedPosition).toArray();
+  }else{
+   gate.userData.gateOpenPosition=null;
+   gate.userData.gateSlideOffset=null;
   }
   gate.userData.slideWarning.visible=opening&&travel<width;
   gate.userData.gateIsOpen=opening;
@@ -3402,8 +3423,7 @@ function animate(){
 
 animate();
 
-// Создать начальную секцию
-makeFrame();
+// Не создаём стартовую секцию автоматически: пользователь сам добавляет элементы.
 fitScene();
 
 </script>
