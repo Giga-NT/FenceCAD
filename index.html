@@ -1903,8 +1903,10 @@ function reflowFenceLine(line){
   if(!piece.userData?.isFencePiece)return;
   const width=Math.max(1,Number(piece.userData.nominalWidth)||Number(piece.userData.gateWidth)||2500);
   const direction=new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
-  piece.position.copy(cursor).addScaledVector(direction,width/2);
-  piece.rotation.y=heading;
+  if(!piece.userData.manualPosition){
+   piece.position.copy(cursor).addScaledVector(direction,width/2);
+   piece.rotation.y=heading;
+  }
   piece.userData.lineItemIndex=index;
   if(piece.userData.productType==='gate'||piece.userData.productType==='wicket'){
    piece.userData.gateBasePosition=piece.position.clone();
@@ -1942,6 +1944,7 @@ function makeLineSection(width,heightOverride){
  return piece;
 }
 function insertLineItem(line,piece,index){
+ piece.userData.manualPosition=false;
  const children=[...line.children].filter(child=>child!==piece);
  const at=Math.max(0,Math.min(children.length,index));
  children.splice(at,0,piece);
@@ -2647,8 +2650,11 @@ function stopDragging(event){
     insertLineItem(line,draggedObject,to);
     document.querySelector('#lineBuilderResult').textContent='Элемент вставлен в линию перед выбранной секцией. Остальные секции сдвинуты.';
    }else{
-    draggedObject.position.copy(dragStartPosition);
-    if(draggedObject.userData.gateBasePosition)draggedObject.userData.gateBasePosition.copy(dragStartPosition);
+    // Если ворота/калитку отпустили не над секцией, сохраняем их новое положение.
+    // Флаг не даёт следующему reflowFenceLine автоматически вернуть элемент на старое место.
+    draggedObject.userData.manualPosition=true;
+    draggedObject.userData.gateBasePosition=draggedObject.position.clone();
+    line.updateMatrixWorld(true);
    }
   }else if(line?.userData?.isFenceLine){
    draggedObject.position.copy(dragStartPosition);
