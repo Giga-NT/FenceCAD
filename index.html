@@ -1202,6 +1202,30 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
  const dialog=document.querySelector('#sectionReplaceDialog');
  const targets=(Array.isArray(targetOrTargets)?targetOrTargets:[targetOrTargets]).filter(target=>target?.parent);
  if(!targets.length){pendingSectionReplacement=null;disposeObject(wrapper);return;}
+ // Проверяем совместимость до показа диалога подгонки. Одинарная модель
+ // не должна попадать на двойную калитку/ворота и наоборот; откатный механизм
+ // не принимает распашные полотна.
+ const modelLeafCount=wrapper.userData?.isPairedSwingGate?2:1;
+ const incompatible=targets.find(target=>{
+  const type=target.userData?.productType;
+  if(!['gate','wicket'].includes(type))return false;
+  if(target.userData?.gateMechanism==='sliding')return true;
+  let actualCount=0;
+  target.traverse(child=>{if(child.userData?.isGateLeafPivot)actualCount++;});
+  const expectedCount=Number(target.userData?.gateLeafCount)||actualCount||1;
+  return expectedCount!==modelLeafCount;
+ });
+ if(incompatible){
+  const type=incompatible.userData.productType==='wicket'?'калитка':'ворота';
+  const expected=Number(incompatible.userData.gateLeafCount)||(()=>{let n=0;incompatible.traverse(child=>{if(child.userData?.isGateLeafPivot)n++;});return n||1;})();
+  const reason=incompatible.userData.gateMechanism==='sliding'
+   ?'Откатная конструкция не совместима с распашными створками.'
+   :'Выбрана '+(expected===1?'одинарная':'двойная')+' конструкция '+type+', а загруженная модель содержит '+modelLeafCount+' '+(modelLeafCount===1?'створку.':'створки.');
+  alert(reason+' Выбери модель с таким же количеством створок или измени конфигурацию конструкции.');
+  pendingSectionReplacement=null;disposeObject(wrapper);
+  if(button){button.disabled=false;const small=button.querySelector('small');if(small)small.textContent='Модель не подходит к конфигурации';}
+  return;
+ }
  dialog.hidden=false;
  const finish=(fit)=>{
   dialog.hidden=true;
