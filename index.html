@@ -150,7 +150,7 @@ aside{min-width:0;overscroll-behavior:contain}
 #contourClosureResult{margin:9px 0;padding:10px;background:#111a20;border:1px solid #46545d;border-radius:6px;line-height:1.5}
 #applyContourClosure{width:100%;margin-top:8px;min-height:42px}
 #applyContourClosure:disabled{opacity:.45;cursor:not-allowed}
-.gateFloatTools{position:absolute;z-index:40;left:50%;top:50%;transform:translate(-50%,-100%);pointer-events:none}
+.gateFloatTools{position:fixed;z-index:1000;left:50%;top:50%;transform:translate(-50%,-100%);pointer-events:none}
 .gateFloatHandle{pointer-events:auto;width:34px;height:34px;border-radius:50%;padding:0;background:#c49a6a;color:#182028;border:2px solid #f1d3a9;font-size:17px;font-weight:800;box-shadow:0 2px 12px #0009}
 .gateFloatPanel{pointer-events:auto;position:absolute;top:40px;left:50%;transform:translateX(-50%);width:220px;padding:10px;background:#1a252d;border:1px solid #bd9569;border-radius:9px;box-shadow:0 6px 24px #000b;color:#edf0f2;font-size:11px}
 .gateFloatPanel[hidden]{display:none}
@@ -2377,7 +2377,7 @@ function updateGateFloatPosition(){
  world.project(camera);
  const visible=world.z>-1&&world.z<1&&world.x>=-1.2&&world.x<=1.2&&world.y>=-1.2&&world.y<=1.2;
  gateFloatTools.style.display=visible?'block':'none';
- if(visible){gateFloatTools.style.left=((world.x*.5+.5)*viewportRect.width)+'px';gateFloatTools.style.top=((-world.y*.5+.5)*viewportRect.height)+'px';}
+ if(visible){gateFloatTools.style.left=(viewportRect.left+(world.x*.5+.5)*viewportRect.width)+'px';gateFloatTools.style.top=(viewportRect.top+(-world.y*.5+.5)*viewportRect.height)+'px';}
 }
 
 
