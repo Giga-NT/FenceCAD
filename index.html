@@ -144,6 +144,8 @@ aside{min-width:0;overscroll-behavior:contain}
 .simpleFoldBody #lineBuilderResult{margin-top:10px;padding:9px;background:#172129;border:1px solid #53616a;border-radius:7px;color:#e5c69f;font-size:11px;line-height:1.45}
 #lineBuilderPanel .fieldGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:900px){#lineBuilderPanel .fieldGrid{gap:7px}#lineBuilderPanel input{min-height:44px}}
+/* Fence line: individually selectable sections and decoration propagation */
+#applyDecorToAll{width:100%;margin-top:8px;min-height:42px;background:#315c48;border-color:#5b9b78;font-size:12px;font-weight:700}
 </style>
 
 <!-- ВАЖНО: карта импортов должна стоять ДО module script -->
@@ -302,7 +304,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <h3>Свойства элемента</h3>
 
 <div id="selection" class="empty">Выбери элемент в сцене.</div>
-<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><div class="selectionHelp">Обычный жест вращает камеру. Для перетаскивания включи режим перемещения.</div></div>
+<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
 
 <div id="props" style="display:none">
 
@@ -1064,10 +1066,16 @@ function loadImportedModel(asset){
   wrapper.traverse(child=>{
    if(child.isMesh){child.castShadow=true;child.receiveShadow=true;}
   });
-  root.add(wrapper);
-  selectObject(wrapper);
+  if(selected&&selected.userData.isFencePiece&&selected.userData.productType==='section'){
+   wrapper.position.set(0,0,60);
+   selected.add(wrapper);
+   selectObject(selected);
+  }else{
+   root.add(wrapper);
+   selectObject(wrapper);
+   fitSceneWhenReady();
+  }
   updateProperties();
-  fitSceneWhenReady();
   if(button){button.disabled=false;button.querySelector('small').textContent='Добавлено в сцену · '+(isGLB?'GLB':'FBX');}
  };
  const onError=error=>{
@@ -1680,6 +1688,9 @@ function buildFenceLine(){
    const piece=cloneIndependent(frame);
    piece.name=item.type==='gate'?(item.width===wicketWidth&&wicketWidth>0&&index===items.length-1?'Калитка':'Ворота'):'Секция '+(index+1);
    piece.position.x=cursor+item.width/2;
+   piece.userData.isFencePiece=true;
+   piece.userData.productType=item.type;
+   piece.userData.sectionIndex=index+1;
    cursor+=item.width;
    totalBars+=Number(frame.userData.infillCount)||0;
    line.add(piece);
@@ -1790,9 +1801,11 @@ function updateSelectionHelper(){
  selectedHelper.material.depthTest=false;selectedHelper.material.transparent=true;selectedHelper.material.opacity=1;selectedHelper.renderOrder=999;scene.add(selectedHelper);
 }
 function refreshSelectionTools(){
- const tools=document.querySelector('#selectionTools'),status=document.querySelector('#selectionStatus'),lock=document.querySelector('#lockElement'),move=document.querySelector('#moveMode');
+ const tools=document.querySelector('#selectionTools'),status=document.querySelector('#selectionStatus'),lock=document.querySelector('#lockElement'),move=document.querySelector('#moveMode'),applyAll=document.querySelector('#applyDecorToAll');
  if(!selected){tools.style.display='none';return;}
- tools.style.display='block';const locked=!!selected.userData.locked;
+ tools.style.display='block';
+ if(applyAll)applyAll.style.display=selected.userData.isFencePiece&&selected.userData.productType==='section'?'block':'none';
+ const locked=!!selected.userData.locked;
  status.textContent=(locked?'ЗАКРЕПЛЕНО · ':'ВЫБРАНО · ')+selected.name;status.classList.toggle('locked',locked);
  lock.textContent=locked?'Открепить':'Закрепить';lock.classList.toggle('locked',locked);
  move.textContent=moveMode?'Режим перемещения: вкл.':'Режим перемещения: выкл.';move.classList.toggle('active',moveMode);move.disabled=locked;
@@ -1915,6 +1928,25 @@ document.querySelector('#fitToContour').addEventListener('click',()=>{
 // КОПИРОВАНИЕ И УДАЛЕНИЕ
 // ==========================================
 
+function applySelectedDecorationsToAll(){
+ if(!selected?.userData.isFencePiece||selected.userData.productType!=='section')return;
+ const line=selected.parent;
+ if(!line?.userData.isFenceLine)return;
+ const sourceDecor=selected.children.filter(child=>child.userData.isDecoration);
+ if(!sourceDecor.length){alert('Сначала добавь 3D-модель на выбранную секцию.');return;}
+ let count=0;
+ line.children.forEach(piece=>{
+  if(piece===selected||!piece.userData.isFencePiece||piece.userData.productType!=='section')return;
+  piece.children.filter(child=>child.userData.isDecoration).forEach(old=>{
+   piece.remove(old);disposeObject(old);
+  });
+  sourceDecor.forEach(decoration=>piece.add(cloneIndependent(decoration)));
+  count++;
+ });
+ document.querySelector('#lineBuilderResult').textContent='Декор скопирован ещё на '+count+' секций. Ворота и калитки не изменены.';
+}
+document.querySelector('#applyDecorToAll').addEventListener('click',applySelectedDecorationsToAll);
+
 function cloneIndependent(source){
  const copy=source.clone(true);
  copy.traverse(child=>{
@@ -1990,8 +2022,12 @@ document.querySelector('#objectMaterial').addEventListener('change',event=>{
 function hitScene(event){
  const rect=canvas.getBoundingClientRect();mouse.x=((event.clientX-rect.left)/rect.width)*2-1;mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);
  const meshes=[];root.traverse(child=>{if(child.isMesh)meshes.push(child);});const hits=raycaster.intersectObjects(meshes,false);if(!hits.length)return null;
- const mesh=hits[0].object;let ancestor=mesh.parent;while(ancestor&&ancestor!==root&&!ancestor.userData?.isUploadedModel)ancestor=ancestor.parent;
- // В загруженной модели выбираем конкретный Mesh, а не общий контейнер.
+ const mesh=hits[0].object;
+ // В конструкторе линии выбираем конкретный пролёт, а не всю линию целиком.
+ let node=mesh;
+ while(node&&node.parent&&!node.parent.userData?.isFenceLine&&node.parent!==root)node=node.parent;
+ if(node?.parent?.userData?.isFenceLine)return node;
+ let ancestor=mesh.parent;while(ancestor&&ancestor!==root&&!ancestor.userData?.isUploadedModel)ancestor=ancestor.parent;
  if(ancestor?.userData?.isUploadedModel)return mesh;
  let object=mesh;while(object.parent&&object.parent!==root&&!object.userData.isSelectablePart)object=object.parent;return object.parent===root||object.userData.isSelectablePart?object:null;
 }
