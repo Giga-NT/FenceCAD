@@ -1770,6 +1770,11 @@ function buildFenceLine(){
      leafSource.position.set(0,0,0);
      leafSource.rotation.set(0,0,0);
      leafSource.scale.set(1,1,1);
+     // Вложенная геометрия створки не является отдельной калиткой.
+     // Иначе hitScene/getSelectedFencePiece находят её раньше внешней группы,
+     // а toggleGate не видит родительский поворотный шарнир.
+     leafSource.userData.isFencePiece=false;
+     delete leafSource.userData.productType;
      piece.children.forEach(child=>disposeObject(child));
      piece.clear();
      const postMaterial=material(colors.dark||0x30363b);
@@ -1788,6 +1793,10 @@ function buildFenceLine(){
       const pivot=new THREE.Group();
       pivot.name='Створка '+(leafIndex+1)+' распашных ворот';
       const leaf=cloneIndependent(leafSource);
+      // cloneIndependent копирует userData; сбрасываем маркер самостоятельного элемента
+      // на створке, чтобы выбор поднимался до внешней группы калитки.
+      leaf.userData.isFencePiece=false;
+      delete leaf.userData.productType;
       // Наружный боковой столб остаётся неподвижным на опоре; на створке удаляем его дубль.
       const hingeSide=isWicket?wicketHinge:(leafIndex===0?'left':'right');
       const hingePost=leaf.children.find(child=>child.userData.framePost===hingeSide);
