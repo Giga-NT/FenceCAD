@@ -311,7 +311,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <h3>Свойства элемента</h3>
 
 <div id="selection" class="empty">Выбери элемент в сцене.</div>
-<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
+<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div id="lineEditTools" class="selectionHelp" style="display:none"><b>Редактирование линии</b><div class="row"><label style="flex:1">Ширина новой секции, мм<input id="insertSectionWidth" type="number" min="300" max="6000" step="50" value="1250"></label><label style="flex:1">Поворот, °<input id="insertTurnAngle" type="number" min="-180" max="180" step="5" value="90"></label></div><div class="row"><button id="insertSectionAfter" class="actionButton">＋ Секция после выбранной</button><button id="addTurnAfter" class="actionButton">↪ Поворот после выбранной</button></div><div class="selectionHelp">Перетащи ворота или калитку на секцию — они вставятся перед ней, а секции сдвинутся. Секция не удаляется.</div></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
 
 <div id="props" style="display:none">
 
@@ -1741,6 +1741,9 @@ function buildFenceLine(){
    piece.userData.productType=item.type;
    piece.userData.sectionIndex=index+1;
    piece.userData.lineItemIndex=index;
+   piece.userData.nominalWidth=item.width;
+   piece.userData.nominalHeight=height;
+   piece.userData.turnAfterAngle=(turnAfter>0&&index+1===turnAfter)?turnAngle:0;
    if(item.type==='gate'||item.type==='wicket'){
     const isWicket=item.type==='wicket';
     const itemMechanism=isWicket?'swing':gateMechanism;
@@ -1849,6 +1852,75 @@ function buildFenceLine(){
 }
 document.querySelector('#buildFenceLine').addEventListener('click',buildFenceLine);
 
+function reflowFenceLine(line){
+ if(!line?.userData?.isFenceLine)return;
+ let cursor=new THREE.Vector3(0,0,0),heading=0;
+ line.children.forEach((piece,index)=>{
+  if(!piece.userData?.isFencePiece)return;
+  const width=Math.max(1,Number(piece.userData.nominalWidth)||Number(piece.userData.gateWidth)||2500);
+  const direction=new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
+  piece.position.copy(cursor).addScaledVector(direction,width/2);
+  piece.rotation.y=heading;
+  piece.userData.lineItemIndex=index;
+  if(piece.userData.productType==='gate'||piece.userData.productType==='wicket'){
+   piece.userData.gateBasePosition=piece.position.clone();
+   piece.userData.gateIsOpen=false;
+   const warning=piece.userData.slideWarning;
+   if(warning)warning.visible=false;
+  }
+  cursor.addScaledVector(direction,width);
+  heading+=Number(piece.userData.turnAfterAngle)||0;
+ });
+ line.updateMatrixWorld(true);
+ if(selected&&getSelectedFencePiece()?.parent===line){updateProperties();updateSelectionHelper();}
+ document.querySelector('#lineBuilderResult').textContent='Линия обновлена: '+line.children.length+' элементов · длина по секциям '+Math.round(cursor.length)+' мм.';
+}
+function makeLineSection(width){
+ const previousType=productType,previousWidth=document.querySelector('#panelW').value,previousHeight=document.querySelector('#panelH').value;
+ let piece=null;
+ try{
+  productType='section';
+  document.querySelector('#panelW').value=String(width);
+  makeFrame();
+  piece=cloneIndependent(frame);
+  piece.name='Секция '+(root.children.find(x=>x.userData.isFenceLine)?.children.length+1||1);
+  piece.userData.isFencePiece=true;
+  piece.userData.productType='section';
+  piece.userData.nominalWidth=width;
+  piece.userData.nominalHeight=Number(previousHeight)||1500;
+  piece.userData.isFenceLineItem=true;
+ }finally{
+  if(frame){root.remove(frame);disposeObject(frame);frame=null;}
+  productType=previousType;
+  document.querySelector('#panelW').value=previousWidth;
+  document.querySelector('#panelH').value=previousHeight;
+ }
+ return piece;
+}
+function insertLineItem(line,piece,index){
+ const children=[...line.children].filter(child=>child!==piece);
+ const at=Math.max(0,Math.min(children.length,index));
+ children.splice(at,0,piece);
+ while(line.children.length)line.remove(line.children[0]);
+ children.forEach(child=>line.add(child));
+ reflowFenceLine(line);
+}
+document.querySelector('#insertSectionAfter').addEventListener('click',()=>{
+ const source=getSelectedFencePiece(),line=source?.parent;
+ if(!source||!line?.userData?.isFenceLine)return;
+ const width=Math.max(300,Math.min(6000,Number(document.querySelector('#insertSectionWidth').value)||1250));
+ const piece=makeLineSection(width);
+ insertLineItem(line,piece,line.children.indexOf(source)+1);
+ selectObject(piece);
+});
+document.querySelector('#addTurnAfter').addEventListener('click',()=>{
+ const source=getSelectedFencePiece(),line=source?.parent;
+ if(!source||!line?.userData?.isFenceLine)return;
+ const angle=THREE.MathUtils.degToRad(Math.max(-180,Math.min(180,Number(document.querySelector('#insertTurnAngle').value)||90)));
+ source.userData.turnAfterAngle=angle;
+ reflowFenceLine(line);
+ document.querySelector('#lineBuilderResult').textContent='Поворот '+Math.round(THREE.MathUtils.radToDeg(angle))+'° добавлен после «'+source.name+'».';
+});
 function rebuildInfillOnly(){
  if(!frame)return;
  const old=frame.children.find(child=>child.userData.isInfill);
@@ -1961,6 +2033,9 @@ function refreshSelectionTools(){
   gateButton.textContent=(owningPiece?.userData.gateIsOpen?'Закрыть ':'Открыть ')+noun;
  }
  if(gateStatus){gateStatus.hidden=!isGate;gateStatus.style.display=isGate?'block':'none';}
+ const lineEdit=document.querySelector('#lineEditTools');
+ const inLine=!!owningPiece&&owningPiece.parent?.userData?.isFenceLine;
+ if(lineEdit)lineEdit.style.display=inLine?'block':'none';
  const locked=!!selected.userData.locked;
  status.textContent=(locked?'ЗАКРЕПЛЕНО · ':'ВЫБРАНО · ')+selected.name;status.classList.toggle('locked',locked);
  lock.textContent=locked?'Открепить':'Закрепить';lock.classList.toggle('locked',locked);
@@ -2330,7 +2405,7 @@ canvas.addEventListener('dblclick',event=>{
   event.stopPropagation();
  }
 });
-const dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),dragPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3(),dragWorldPosition=new THREE.Vector3();let dragging=false,dragPointerId=null,draggedObject=null;
+const dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),dragPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3(),dragWorldPosition=new THREE.Vector3(),dragStartPosition=new THREE.Vector3();let dragging=false,dragPointerId=null,draggedObject=null;
 canvas.addEventListener('pointerdown',event=>{
  if(event.target!==canvas)return;const hit=hitScene(event);if(!hit){selectObject(null);return;}selectObject(hit);
  const owningPiece=getSelectedFencePiece(hit);
@@ -2338,14 +2413,52 @@ canvas.addEventListener('pointerdown',event=>{
  if((!moveMode&&!directDrag)||hit.userData.locked||(event.pointerType==='mouse'&&event.button!==0))return;
  const rect=canvas.getBoundingClientRect();mouse.x=((event.clientX-rect.left)/rect.width)*2-1;mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);
  const dragTarget=directDrag?owningPiece:hit;
- if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){dragTarget.getWorldPosition(dragWorldPosition);dragOffset.copy(dragWorldPosition).sub(dragPoint);dragging=true;draggedObject=dragTarget;dragPointerId=event.pointerId;controls.enabled=false;canvas.setPointerCapture?.(event.pointerId);event.preventDefault();}
+ if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){dragTarget.getWorldPosition(dragWorldPosition);dragStartPosition.copy(dragTarget.position);dragOffset.copy(dragWorldPosition).sub(dragPoint);dragging=true;draggedObject=dragTarget;dragPointerId=event.pointerId;controls.enabled=false;canvas.setPointerCapture?.(event.pointerId);event.preventDefault();}
 });
 window.addEventListener('pointermove',event=>{
  if(!dragging||!draggedObject||draggedObject.userData.locked||event.pointerId!==dragPointerId)return;
  const rect=canvas.getBoundingClientRect();mouse.x=((event.clientX-rect.left)/rect.width)*2-1;mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);
  if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){const worldTarget=dragPoint.add(dragOffset);if(draggedObject.parent){draggedObject.parent.worldToLocal(worldTarget);}draggedObject.position.copy(worldTarget);draggedObject.position.x=Math.round(draggedObject.position.x);draggedObject.position.z=Math.round(draggedObject.position.z);if(draggedObject===selected)updateProperties();if(selectedHelper)selectedHelper.update();}
 });
-function stopDragging(event){if(!dragging)return;if(event&&dragPointerId!==null&&canvas.hasPointerCapture?.(dragPointerId))canvas.releasePointerCapture(dragPointerId);dragging=false;dragPointerId=null;draggedObject=null;controls.enabled=!moveMode;}
+function stopDragging(event){
+ if(!dragging)return;
+ if(event&&draggedObject&&['gate','wicket'].includes(draggedObject.userData.productType)){
+  const line=draggedObject.parent;
+  if(line?.userData?.isFenceLine&&event.type==='pointerup'){
+   const rect=canvas.getBoundingClientRect();
+   mouse.x=((event.clientX-rect.left)/rect.width)*2-1;
+   mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;
+   raycaster.setFromCamera(mouse,camera);
+   const meshes=[];
+   root.traverse(object=>{
+    if(object.isMesh&&object.visible){
+     let node=object;while(node&&node!==root&&node!==draggedObject)node=node.parent;
+     if(node!==draggedObject)meshes.push(object);
+    }
+   });
+   const hits=raycaster.intersectObjects(meshes,false);
+   let target=null;
+   for(const hit of hits){
+    for(let node=hit.object;node&&node!==root;node=node.parent){
+     if(node!==draggedObject&&node.userData?.isFencePiece&&node.userData.productType==='section'&&node.parent===line){target=node;break;}
+    }
+    if(target)break;
+   }
+   if(target){
+    const from=line.children.indexOf(draggedObject),to=line.children.indexOf(target);
+    insertLineItem(line,draggedObject,to);
+    document.querySelector('#lineBuilderResult').textContent='Элемент вставлен в линию перед выбранной секцией. Остальные секции сдвинуты.';
+   }else{
+    draggedObject.position.copy(dragStartPosition);
+    if(draggedObject.userData.gateBasePosition)draggedObject.userData.gateBasePosition.copy(dragStartPosition);
+   }
+  }else if(line?.userData?.isFenceLine){
+   draggedObject.position.copy(dragStartPosition);
+  }
+ }
+ if(event&&dragPointerId!==null&&canvas.hasPointerCapture?.(dragPointerId))canvas.releasePointerCapture(dragPointerId);
+ dragging=false;dragPointerId=null;draggedObject=null;controls.enabled=!moveMode;
+}
 window.addEventListener('pointerup',stopDragging);window.addEventListener('pointercancel',stopDragging);
 document.querySelector('#lockElement').addEventListener('click',()=>{if(!selected)return;selected.userData.locked=!selected.userData.locked;if(selected.userData.locked)stopDragging();refreshSelectionTools();updateSelectionHelper();});
 document.querySelector('#moveMode').addEventListener('click',()=>{if(!selected||selected.userData.locked)return;moveMode=!moveMode;controls.enabled=!moveMode;refreshSelectionTools();});
@@ -2414,7 +2527,7 @@ document.querySelector('#gridBtn').addEventListener(
 // ==========================================
 
 const projectSettingsIds=[
- 'panelW','panelH','postWidth','postDepth','railHeight','railDepth',
+ 'panelW','panelH','postWidth','postDepth','railHeight','railDepth','insertSectionWidth','insertTurnAngle','lineSectionAfter',
  'postShape','railShape','barShape','barSize','barSpacing','barCount',
  'newSize','newThickness','newMaterial','importUnits','lineSectionCount','lineSectionWidth','lineGateWidth','lineWicketWidth','lineHeight','lineTurnAfter','lineTurnAngle','lineGateMechanism','lineGateOpening','lineWicketHinge','lineSlidingSide'
 ];
