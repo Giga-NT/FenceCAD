@@ -1750,6 +1750,7 @@ function buildFenceLine(){
     piece.name+=' · '+(isWicket?'калитка':itemMechanism==='sliding'?'откатные':'распашные')+(itemMechanism==='swing'?(itemOpening==='inward'?' · внутрь':' · наружу'):'');
     piece.userData.gateWidth=item.width;
     piece.userData.gateHeight=height;
+    piece.userData.gateDepth=Number(document.querySelector('#postDepth').value)||80;
     piece.userData.gateBasePosition=piece.position.clone();
     piece.userData.gateIsOpen=false;
     if(itemMechanism==='swing'){
@@ -2212,7 +2213,11 @@ function toggleGate(gate){
   if(opening){
    const heading=gate.rotation.y||0;
    const alongFence=new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
+   const fenceNormal=new THREE.Vector3(Math.sin(heading),0,Math.cos(heading));
+   const sideSign=gate.userData.slidingSide==='outside'?-1:1;
    gate.position.addScaledVector(alongFence,direction*travel);
+   // Полотно переводится на направляющую с выбранной стороны забора.
+   gate.position.addScaledVector(fenceNormal,sideSign*((Number(gate.userData.gateDepth)||80)/2+24));
   }
   gate.userData.slideWarning.visible=opening&&travel<width;
   gate.userData.gateIsOpen=opening;
