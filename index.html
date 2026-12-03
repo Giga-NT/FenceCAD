@@ -1193,17 +1193,20 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    const modelBounds=getLocalObjectBounds(replacement);
    const modelSize=modelBounds.getSize(new THREE.Vector3());
    if(modelSize.x<=0||modelSize.y<=0||modelSize.z<=0){disposeObject(replacement);return;}
+   // В этой сцене вертикальная ось — Y. Если модель вытянута вдоль Z,
+   // автоматически разворачиваем её в плоскость пролёта X.
+   const turnModel=Math.abs(modelSize.z)>Math.abs(modelSize.x);
+   const orientedSize=new THREE.Vector3(turnModel?modelSize.z:modelSize.x,modelSize.y,turnModel?modelSize.x:modelSize.z);
    if(fit){
-    replacement.scale.set(
-     targetSize.x/modelSize.x,
-     targetSize.y/modelSize.y,
-     targetSize.z/modelSize.z
-    );
+    replacement.scale.set(targetSize.x/orientedSize.x,targetSize.y/orientedSize.y,targetSize.z/orientedSize.z);
    }
-   const center=modelBounds.getCenter(new THREE.Vector3());
-   const localOffset=new THREE.Vector3(center.x*replacement.scale.x,center.y*replacement.scale.y,center.z*replacement.scale.z).applyEuler(oldRotation);
-   replacement.position.copy(oldPosition).sub(localOffset);
-   replacement.rotation.copy(oldRotation);
+   const modelAnchor=new THREE.Vector3(modelBounds.getCenter(new THREE.Vector3()).x,modelBounds.min.y,modelBounds.getCenter(new THREE.Vector3()).z);
+   const targetAnchor=new THREE.Vector3(targetBounds.getCenter(new THREE.Vector3()).x,targetBounds.min.y,targetBounds.getCenter(new THREE.Vector3()).z);
+   const orientRotation=new THREE.Euler(oldRotation.x,oldRotation.y+(turnModel?Math.PI/2:0),oldRotation.z);
+   const modelOffset=modelAnchor.clone().multiply(replacement.scale).applyEuler(orientRotation);
+   const targetOffset=targetAnchor.applyEuler(oldRotation);
+   replacement.rotation.copy(orientRotation);
+   replacement.position.copy(oldPosition).add(targetOffset).sub(modelOffset);
    target.children.filter(child=>child.userData?.isDecoration).forEach(child=>{target.remove(child);replacement.add(child);});
    replacement.name=replacement.name||'Секция из библиотеки';
    Object.assign(replacement.userData,oldUserData,replacementData);
@@ -1213,9 +1216,10 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    replacement.userData.isDecoration=false;
    replacement.userData.isLibraryReplacement=true;
    replacement.userData.sourcePath=replacementData.sourcePath||'';
-   replacement.userData.nominalWidth=fit?(Number(oldUserData.nominalWidth)||targetSize.x):modelSize.x;
+   replacement.userData.nominalWidth=fit?(Number(oldUserData.nominalWidth)||targetSize.x):orientedSize.x;
    replacement.userData.nominalHeight=fit?(Number(oldUserData.nominalHeight)||targetSize.y):modelSize.y;
    replacement.userData.manualPosition=false;
+   replacement.userData.autoOriented=turnModel;
    parent.add(replacement);
    if(oldIndex>=0){parent.children.splice(parent.children.indexOf(replacement),1);parent.children.splice(oldIndex,0,replacement);}
    parent.remove(target);disposeObject(target);
@@ -1229,6 +1233,7 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
   const finalSelection=resultLine?.children.find(child=>child.userData?.isFencePiece&&child.userData.productType==='section');
   if(finalSelection)selectObject(finalSelection);
   fitSceneWhenReady();
+  recordHistory();
  };
  document.querySelector('#replaceFit').onclick=()=>finish(true);
  document.querySelector('#replaceOriginal').onclick=()=>finish(false);
@@ -3019,6 +3024,11 @@ document.addEventListener('click',event=>{
  if(!button||['undoAction','redoAction','saveProject','openProject'].includes(button.id))return;
  if(button.disabled)return;
  recordHistory();
+ setTimeout(()=>recordHistory(),0);
+},true);
+document.addEventListener('pointerup',()=>setTimeout(()=>recordHistory(),0),true);
+document.addEventListener('keyup',event=>{
+ if(['Delete','Backspace'].includes(event.key))setTimeout(()=>recordHistory(),0);
 },true);
 
 function saveProject(){
