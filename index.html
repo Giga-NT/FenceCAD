@@ -240,6 +240,7 @@ aside{min-width:0;overscroll-behavior:contain}
    <div><label for="lineTurnAfter">Поворот после элемента №</label><input id="lineTurnAfter" type="number" min="0" max="82" value="0"></div>
    <div><label for="lineTurnAngle">Угол поворота, °</label><input id="lineTurnAngle" type="number" min="-180" max="180" step="5" value="90"></div>
    <div><label for="lineGateMechanism">Тип ворот</label><select id="lineGateMechanism"><option value="swing">Распашные</option><option value="sliding">Откатные</option></select></div>
+   <div><label for="lineGateLeaves">Исполнение распашных ворот</label><select id="lineGateLeaves"><option value="double">Две створки (от центра)</option><option value="single">Одна створка</option></select></div>
    <div><label for="lineGateOpening">Открывание распашных ворот</label><select id="lineGateOpening"><option value="inward">Во внутрь участка</option><option value="outward">Наружу участка</option></select></div>
    <div><label for="lineWicketHinge">Петли калитки</label><select id="lineWicketHinge"><option value="left">Левое открывание (петли слева)</option><option value="right">Правое открывание (петли справа)</option></select></div>
    <div><label for="lineSlidingSide">Откатные ворота: сторона забора</label><select id="lineSlidingSide"><option value="inside">Откат внутри участка</option><option value="outside">Откат снаружи участка</option></select></div>
@@ -1240,6 +1241,16 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    // Импортированная модель становится полотном внутри pivot, а не заменяет
    // сам управляющий узел. Поворот происходит вокруг боковой петли.
    if((preservedType==='gate'||preservedType==='wicket')&&oldUserData.gateMechanism!=='sliding'&&replacementData.isPairedSwingGate){
+    // Масштабируем створки и положение петель внутри каждой створки, а не
+    // весь узел с поворотными шарнирами: так не возникает сдвига/деформации при открытии.
+    const leafScale=replacement.scale.clone();
+    replacement.traverse(child=>{
+     if(child.userData?.isGateLeafPivot){
+      child.position.multiply(leafScale);
+      child.children.forEach(content=>{content.position.multiply(leafScale);content.scale.multiply(leafScale);});
+     }
+    });
+    replacement.scale.set(1,1,1);
     const inward=(oldUserData.gateOpening||'inward')==='inward';
     replacement.traverse(child=>{if(child.userData?.isGateLeafPivot){const left=child.userData.hingeSide==='left';child.userData.openRotation=(inward?(left?-1:1):(left?1:-1))*THREE.MathUtils.degToRad(82);child.userData.closedRotation=0;}});
     replacement.userData.gateLeafCount=2;replacement.userData.gateIsOpen=false;
@@ -2032,6 +2043,7 @@ function buildFenceLine(){
  const turnAngle=THREE.MathUtils.degToRad(Math.max(-180,Math.min(180,Number(document.querySelector('#lineTurnAngle').value)||0)));
  const gateMechanism=document.querySelector('#lineGateMechanism').value;
  const gateOpening=document.querySelector('#lineGateOpening').value;
+ const gateLeaves=document.querySelector('#lineGateLeaves')?.value==='single'?1:2;
  const wicketHinge=document.querySelector('#lineWicketHinge').value;
  const wicketLeaves=document.querySelector('#lineWicketLeaves')?.value==='double'?2:1;
  const slidingSide=document.querySelector('#lineSlidingSide').value;
@@ -2078,7 +2090,7 @@ function buildFenceLine(){
     piece.userData.gateState='closed';
     if(itemMechanism==='swing'){
      // Створки закреплены на неподвижных крайних столбах и вращаются от внешних петель навстречу друг другу.
-     const leafCount=isWicket?wicketLeaves:(item.width<=2000?1:2);
+     const leafCount=isWicket?wicketLeaves:gateLeaves;
      const leafWidth=item.width/leafCount;
      let leafSource;
      if(leafCount===2){
