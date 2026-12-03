@@ -2165,7 +2165,7 @@ function reflowFenceLine(line){
   }
   piece.userData.lineItemIndex=index;
   if(piece.userData.productType==='gate'||piece.userData.productType==='wicket'){
-   piece.userData.gateBasePosition=piece.position.clone();
+   if(!piece.userData.gateIsOpen||!piece.userData.gateBasePosition)piece.userData.gateBasePosition=piece.position.clone();
    const warning=piece.userData.slideWarning;
    if(warning)warning.visible=false;
   }
@@ -2851,14 +2851,7 @@ function toggleGate(gate){
  if(!gate?.userData?.isFencePiece||!['gate','wicket'].includes(gate.userData.productType))return;
  // Сверяем сохранённый флаг с фактическим положением створок. Это защищает
  // от повторного открытия, если UI/история восстановили объект отдельно от флага.
- let actuallyOpen=!!gate.userData.gateIsOpen;
- if(gate.userData.gateMechanism==='swing'){
-  const pivots=[];gate.traverse(child=>{if(child.userData?.isGateLeafPivot)pivots.push(child);});
-  if(pivots.length)actuallyOpen=pivots.every(p=>Math.abs(p.rotation.y-(Number(p.userData.openRotation)||0))<0.02);
- }else if(gate.userData.gateMechanism==='sliding'&&gate.userData.gateBasePosition){
-  actuallyOpen=gate.position.distanceTo(gate.userData.gateBasePosition)>1;
- }
- gate.userData.gateIsOpen=actuallyOpen;
+ const actuallyOpen=!!gate.userData.gateIsOpen;
  const opening=!actuallyOpen;
  const width=Number(gate.userData.gateWidth)||0;
  if(gate.userData.gateMechanism==='swing'){
@@ -2888,6 +2881,7 @@ function toggleGate(gate){
   });
   gate.updateMatrixWorld(true);
   gate.userData.gateIsOpen=opening;
+  gate.userData.gateState=opening?'open':'closed';
   const noun=gate.userData.productType==='wicket'?'Калитка':'Ворота';
   const button=document.querySelector('#toggleSelectedGate');
   if(button&&getSelectedFencePiece()===gate)button.textContent=(opening?'Закрыть ':'Открыть ')+(noun==='Калитка'?'калитку':'ворота');
@@ -2940,6 +2934,7 @@ function toggleGate(gate){
   }
   gate.userData.slideWarning.visible=opening&&travel<width;
   gate.userData.gateIsOpen=opening;
+  gate.userData.gateState=opening?'open':'closed';
   const result=document.querySelector('#lineBuilderResult');
   if(opening&&travel<width){
    result.textContent='ВНИМАНИЕ: для отката ворот '+width+' мм доступно только '+Math.round(travel)+' мм. Ворота открыты частично, красная подсветка показывает конфликт.';
@@ -2975,7 +2970,7 @@ canvas.addEventListener('dblclick',event=>{
   if(gate)break;
  }
  if(gate){
-  toggleGate(gate);
+  selectObject(gate);
   event.preventDefault();
   event.stopPropagation();
  }
