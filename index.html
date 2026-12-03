@@ -141,6 +141,9 @@ aside{min-width:0;overscroll-behavior:contain}
 
 /* Временная кнопка загрузки тестовой Android-сборки */
 
+.simpleFoldBody #lineBuilderResult{margin-top:10px;padding:9px;background:#172129;border:1px solid #53616a;border-radius:7px;color:#e5c69f;font-size:11px;line-height:1.45}
+#lineBuilderPanel .fieldGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:900px){#lineBuilderPanel .fieldGrid{gap:7px}#lineBuilderPanel input{min-height:44px}}
 </style>
 
 <!-- ВАЖНО: карта импортов должна стоять ДО module script -->
@@ -187,6 +190,22 @@ aside{min-width:0;overscroll-behavior:contain}
  <button id="makeFrame" class="primary actionButton"><span>＋</span> Создать секцию</button>
  <p class="simpleHint">Например: ширина 2500 мм, высота 1500 мм. Можно изменить размеры и создать секцию заново.</p>
 </section>
+
+<details class="simpleFold" id="lineBuilderPanel">
+ <summary><span class="simpleIcon">⌁</span><span><b>Конструктор линии забора</b><small>Собрать несколько пролётов в одну линию</small></span></summary>
+ <div class="simpleFoldBody">
+  <div class="fieldGrid two">
+   <div><label for="lineSectionCount">Обычные секции, шт.</label><input id="lineSectionCount" type="number" min="0" max="40" value="4"></div>
+   <div><label for="lineSectionWidth">Ширина секции, мм</label><input id="lineSectionWidth" type="number" min="300" max="6000" value="2500"></div>
+   <div><label for="lineGateWidth">Ширина ворот, мм</label><input id="lineGateWidth" type="number" min="0" max="6000" value="3500"></div>
+   <div><label for="lineWicketWidth">Ширина калитки, мм</label><input id="lineWicketWidth" type="number" min="0" max="2000" value="1000"></div>
+   <div><label for="lineHeight">Высота ограждения, мм</label><input id="lineHeight" type="number" min="300" max="4000" value="1500"></div>
+  </div>
+  <button id="buildFenceLine" class="primary actionButton"><span>⌁</span> Собрать линию забора</button>
+  <div id="lineBuilderResult" class="simpleHint">Порядок элементов: секции → ворота → калитка. Существующая одиночная секция будет заменена.</div>
+  <p class="simpleHint">Это первый черновик прямой линии без поворотов участка. Ширина ворот или калитки 0 мм отключает этот элемент.</p>
+ </div>
+</details>
 
 <details class="simpleFold">
  <summary><span class="simpleIcon">▥</span><span><b>Настроить каркас</b><small>Столбы и горизонтальные перекладины</small></span></summary>
@@ -1628,6 +1647,57 @@ function makeFrame(){
  selectObject(null);
  updateProperties();
 }
+
+function buildFenceLine(){
+ const sectionCount=Math.max(0,Math.min(40,Math.floor(Number(document.querySelector('#lineSectionCount').value)||0)));
+ const sectionWidth=Math.max(300,Math.min(6000,Number(document.querySelector('#lineSectionWidth').value)||2500));
+ const gateWidth=Math.max(0,Math.min(6000,Number(document.querySelector('#lineGateWidth').value)||0));
+ const wicketWidth=Math.max(0,Math.min(2000,Number(document.querySelector('#lineWicketWidth').value)||0));
+ const height=Math.max(300,Math.min(4000,Number(document.querySelector('#lineHeight').value)||1500));
+ if(sectionCount===0&&gateWidth===0&&wicketWidth===0){
+  alert('Добавь хотя бы одну секцию, ворота или калитку.');return;
+ }
+ const oldLine=root.children.find(child=>child.userData.isFenceLine);
+ if(oldLine){root.remove(oldLine);disposeObject(oldLine);}
+ const line=new THREE.Group();
+ line.name='Линия ограждения';
+ line.userData.isFenceLine=true;
+ const items=[
+  ...Array.from({length:sectionCount},()=>({type:'section',width:sectionWidth})),
+  ...(gateWidth>0?[{type:'gate',width:gateWidth}]:[]),
+  ...(wicketWidth>0?[{type:'gate',width:wicketWidth}]:[])
+ ];
+ let cursor=0,totalBars=0;
+ const previousType=productType;
+ const previousWidth=document.querySelector('#panelW').value;
+ const previousHeight=document.querySelector('#panelH').value;
+ try{
+  document.querySelector('#panelH').value=String(height);
+  items.forEach((item,index)=>{
+   productType=item.type;
+   document.querySelector('#panelW').value=String(item.width);
+   makeFrame();
+   const piece=cloneIndependent(frame);
+   piece.name=item.type==='gate'?(item.width===wicketWidth&&wicketWidth>0&&index===items.length-1?'Калитка':'Ворота'):'Секция '+(index+1);
+   piece.position.x=cursor+item.width/2;
+   cursor+=item.width;
+   totalBars+=Number(frame.userData.infillCount)||0;
+   line.add(piece);
+  });
+ }finally{
+  if(frame){root.remove(frame);disposeObject(frame);frame=null;}
+  productType=previousType;
+  document.querySelector('#panelW').value=previousWidth;
+  document.querySelector('#panelH').value=previousHeight;
+  selectObject(null);
+ }
+ root.add(line);
+ const postCount=items.length*2;
+ document.querySelector('#lineBuilderResult').textContent=
+  'Готово: '+items.length+' элементов · длина '+Math.round(cursor)+' мм · опорных стоек в моделях: '+postCount+' · вертикальных прутьев: '+totalBars+'.';
+ fitSceneWhenReady();
+}
+document.querySelector('#buildFenceLine').addEventListener('click',buildFenceLine);
 
 function rebuildInfillOnly(){
  if(!frame)return;
