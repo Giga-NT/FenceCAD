@@ -311,7 +311,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <h3>Свойства элемента</h3>
 
 <div id="selection" class="empty">Выбери элемент в сцене.</div>
-<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div id="lineEditTools" class="selectionHelp" style="display:none"><b>Редактирование линии</b><div class="row"><label style="flex:1">Ширина новой секции, мм<input id="insertSectionWidth" type="number" min="300" max="6000" step="50" value="1250"></label><label style="flex:1">Поворот, °<input id="insertTurnAngle" type="number" min="-180" max="180" step="5" value="90"></label></div><div class="row"><button id="insertSectionAfter" class="actionButton">＋ Секция после выбранной</button><button id="addTurnAfter" class="actionButton">↪ Поворот после выбранной</button></div><div class="selectionHelp">Перетащи ворота или калитку на секцию — они вставятся перед ней, а секции сдвинутся. Секция не удаляется.</div></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
+<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div id="lineEditTools" class="selectionHelp" style="display:none"><b>Редактирование выбранного элемента линии</b><div id="lineSelectedHint" class="selectionHelp">Выбранный элемент</div><div class="row"><label style="flex:1">Ширина добавляемой секции, мм<input id="insertSectionWidth" type="number" min="300" max="6000" step="50" value="1250"></label><label style="flex:1">Поворот после элемента, °<input id="insertTurnAngle" type="number" min="-180" max="180" step="5" value="90"></label></div><div class="row"><button id="insertSectionAfter" class="actionButton">＋ Добавить секцию после неё</button><button id="addTurnAfter" class="actionButton">↪ Поворот после неё</button></div><div class="selectionHelp">Сначала щёлкни по нужной секции в 3D — она выделится целиком. Затем добавляй продолжение именно после неё. Ворота и калитку можно вставить перетаскиванием на секцию.</div></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
 
 <div id="props" style="display:none">
 
@@ -2036,6 +2036,12 @@ function refreshSelectionTools(){
  const lineEdit=document.querySelector('#lineEditTools');
  const inLine=!!owningPiece&&owningPiece.parent?.userData?.isFenceLine;
  if(lineEdit)lineEdit.style.display=inLine?'block':'none';
+ const lineSelectedHint=document.querySelector('#lineSelectedHint');
+ if(lineSelectedHint&&inLine){
+  const kind=owningPiece.userData.productType==='section'?'Секция':owningPiece.userData.productType==='wicket'?'Калитка':'Ворота';
+  const width=Math.round(Number(owningPiece.userData.nominalWidth)||Number(owningPiece.userData.gateWidth)||0);
+  lineSelectedHint.textContent=kind+' · элемент '+(owningPiece.userData.lineItemIndex+1)+' · ширина '+width+' мм';
+ }
  const locked=!!selected.userData.locked;
  status.textContent=(locked?'ЗАКРЕПЛЕНО · ':'ВЫБРАНО · ')+selected.name;status.classList.toggle('locked',locked);
  lock.textContent=locked?'Открепить':'Закрепить';lock.classList.toggle('locked',locked);
@@ -2269,7 +2275,8 @@ function hitScene(event){
  const hits=raycaster.intersectObjects(meshes,false);
  if(!hits.length)return null;
  const mesh=hits[0].object;
- // Alt-клик выбирает секцию целиком; обычный клик — отдельную деталь или декор.
+ // Для элементов собранной линии обычный клик выбирает всю секцию/ворота/калитку
+ // как единый объект. Декор и импортированные модели внутри секции остаются выбираемыми.
  let piece=null,decoration=null,part=null,uploaded=null;
  for(let node=mesh;node&&node!==root;node=node.parent){
   if(node.userData?.isFencePiece&&!piece)piece=node;
@@ -2277,11 +2284,12 @@ function hitScene(event){
   if(node.userData?.isSelectablePart&&!part)part=node;
   if(node.userData?.isUploadedModel&&!uploaded)uploaded=node;
  }
- if(event.altKey&&piece)return piece;
  if(decoration)return decoration;
  if(uploaded)return mesh;
- // Ворота и калитка всегда выбираются целиком: не отдаём клик отдельной
- // стойке/петле/мешу, иначе инструменты управления створкой теряются.
+ // Любой элемент цепочки выбирается целиком, даже если клик пришёлся
+ // по стойке, раме или другому конструктивному мешу.
+ if(piece?.parent?.userData?.isFenceLine)return piece;
+ // Одиночные ворота и калитки также всегда выбираются целиком.
  if(piece&&['gate','wicket'].includes(piece.userData.productType))return piece;
  if(part)return part;
  return piece||null;
