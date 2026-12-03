@@ -2982,10 +2982,56 @@ const undoStack=[],redoStack=[];
 let restoringHistory=false,lastHistorySnapshot='';
 const HISTORY_LIMIT=4;
 const MAX_HISTORY_SNAPSHOT_CHARS=3*1024*1024;
+const MAX_HISTORY_ESTIMATED_BYTES=2*1024*1024;
+let historyHeavyWarningShown=false;
+function estimateHistorySceneBytes(){
+ let estimate=0,meshCount=0;
+ const seenTextures=new Set();
+ root.traverse(object=>{
+  if(object.isMesh){
+   meshCount++;
+   const geometry=object.geometry;
+   if(geometry?.attributes){
+    for(const attribute of Object.values(geometry.attributes)){
+     if(attribute?.array)estimate+=attribute.array.length*12;
+    }
+   }
+   if(geometry?.index?.array)estimate+=geometry.index.array.length*10;
+   const materials=Array.isArray(object.material)?object.material:[object.material];
+   materials.forEach(material=>{
+    if(!material)return;
+    for(const value of Object.values(material)){
+     if(value?.isTexture&&!seenTextures.has(value)){
+      seenTextures.add(value);
+      const image=value.image||value.source?.data;
+      if(image?.data?.byteLength)estimate+=image.data.byteLength*1.5;
+      else if(image?.data?.length)estimate+=image.data.length*12;
+      else if(image?.src)estimate+=String(image.src).length;
+     }
+    }
+   });
+  }
+ });
+ return {estimate,meshCount};
+}
 function historySnapshot(){
+ const cost=estimateHistorySceneBytes();
+ if(cost.estimate>MAX_HISTORY_ESTIMATED_BYTES||cost.meshCount>1200){
+  if(!historyHeavyWarningShown){
+   console.warn('История отмены временно отключена для тяжёлой 3D-сцены, чтобы не перегружать память. Геометрия: около '+Math.round(cost.estimate/1024/1024*10)/10+' МБ, мешей: '+cost.meshCount+'.');
+   historyHeavyWarningShown=true;
+  }
+  undoStack.length=0;redoStack.length=0;lastHistorySnapshot='';
+  updateHistoryButtons();
+  return null;
+ }
+ historyHeavyWarningShown=false;
  const snapshot=JSON.stringify(root.toJSON());
  if(snapshot.length>MAX_HISTORY_SNAPSHOT_CHARS){
-  console.warn('История пропущена: сцена слишком большая для безопасного снимка.');
+  if(!historyHeavyWarningShown)console.warn('История отмены отключена: сериализованная сцена превышает лимит памяти.');
+  historyHeavyWarningShown=true;
+  undoStack.length=0;redoStack.length=0;lastHistorySnapshot='';
+  updateHistoryButtons();
   return null;
  }
  return snapshot;
@@ -3006,7 +3052,13 @@ function recordHistory(){
   lastHistorySnapshot=snapshot;
   redoStack.length=0;
   updateHistoryButtons();
- }catch(error){console.warn('History snapshot failed',error);}
+ }catch(error){
+  if(error instanceof RangeError){
+   undoStack.length=0;redoStack.length=0;lastHistorySnapshot='';
+   if(!historyHeavyWarningShown)console.warn('История отмены отключена для этой тяжёлой сцены, чтобы предотвратить нехватку памяти.');
+   historyHeavyWarningShown=true;updateHistoryButtons();
+  }else console.warn('History snapshot failed',error);
+ }
 }
 function restoreHistorySnapshot(snapshot){
  if(!snapshot)return;
