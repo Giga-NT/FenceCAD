@@ -1560,11 +1560,15 @@ function makeFrame(){
  frame.userData.postWidth=postW;
 
  // Стойки
- createBeam(frame,
+ const leftFramePost=createBeam(frame,
   [-w/2,0,0],[-w/2,h,0],postW,postD,metal,postShape);
+ leftFramePost.name='Левый боковой столб рамы';
+ leftFramePost.userData.framePost='left';
 
- createBeam(frame,
+ const rightFramePost=createBeam(frame,
   [w/2,0,0],[w/2,h,0],postW,postD,metal,postShape);
+ rightFramePost.name='Правый боковой столб рамы';
+ rightFramePost.userData.framePost='right';
 
  // Верхняя и нижняя перекладины
  createBeam(frame,
@@ -1751,7 +1755,7 @@ function buildFenceLine(){
      piece.children.forEach(child=>disposeObject(child));
      piece.clear();
      const postMaterial=material(colors.dark||0x30363b);
-     const supportWidth=120;
+     const supportWidth=Math.max(40,Number(document.querySelector('#postWidth').value)||80);
      [-item.width/2,item.width/2].forEach(x=>{
       const support=new THREE.Mesh(new THREE.BoxGeometry(supportWidth,height,supportWidth),postMaterial.clone());
       support.name='Неподвижный опорный столб ворот';
@@ -1763,8 +1767,11 @@ function buildFenceLine(){
       const pivot=new THREE.Group();
       pivot.name='Створка '+(leafIndex+1)+' распашных ворот';
       const leaf=cloneIndependent(leafSource);
+      // Наружный боковой столб остаётся неподвижным на опоре; на створке удаляем его дубль.
+      const hingeSide=leafIndex===0?'left':'right';
+      const hingePost=leaf.children.find(child=>child.userData.framePost===hingeSide);
+      if(hingePost){leaf.remove(hingePost);disposeObject(hingePost);}
       leaf.position.x=leafIndex===0?leafWidth/2:-leafWidth/2;
-      if(leafIndex===1)leaf.scale.x=-1;
       pivot.position.x=leafIndex===0?-item.width/2:item.width/2;
       pivot.add(leaf);
       pivot.userData.closedRotation=0;
@@ -2199,10 +2206,19 @@ function toggleGate(gate){
  }
 }
 canvas.addEventListener('dblclick',event=>{
- const hit=hitScene(event);
- let gate=hit;
- while(gate&&gate!==root&&!(gate.userData?.isFencePiece&&gate.userData.productType==='gate'))gate=gate.parent;
- if(gate&&gate!==root){toggleGate(gate);event.preventDefault();}
+ const rect=canvas.getBoundingClientRect();
+ mouse.x=((event.clientX-rect.left)/rect.width)*2-1;
+ mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;
+ raycaster.setFromCamera(mouse,camera);
+ const hits=raycaster.intersectObject(root,true);
+ let gate=null;
+ for(const hit of hits){
+  for(let node=hit.object;node&&node!==root;node=node.parent){
+   if(node.userData?.isFencePiece&&node.userData.productType==='gate'){gate=node;break;}
+  }
+  if(gate)break;
+ }
+ if(gate){toggleGate(gate);event.preventDefault();event.stopPropagation();}
 });
 const dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0),dragPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3();let dragging=false,dragPointerId=null;
 canvas.addEventListener('pointerdown',event=>{
