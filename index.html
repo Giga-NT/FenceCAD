@@ -1942,9 +1942,9 @@ function clearContourClosure(line){
  if(!line?.userData?.isFenceLine)return;
  const closurePieces=line.children.filter(piece=>piece.userData?.isContourClosure);
  closurePieces.forEach(piece=>{line.remove(piece);disposeObject(piece);});
- const anchor=line.userData.contourClosureAnchor;
- if(anchor&&anchor.parent===line)anchor.userData.turnAfterAngle=Number(line.userData.contourClosureOriginalTurn)||0;
- delete line.userData.contourClosureAnchor;
+ const anchor=line.children.find(piece=>piece.uuid===line.userData.contourClosureAnchorUuid);
+ if(anchor)anchor.userData.turnAfterAngle=Number(line.userData.contourClosureOriginalTurn)||0;
+ delete line.userData.contourClosureAnchorUuid;
  delete line.userData.contourClosureOriginalTurn;
  reflowFenceLine(line);
 }
@@ -1982,6 +1982,7 @@ function updateContourClosurePreview(){
  const result=document.querySelector('#contourClosureResult');
  const apply=document.querySelector('#applyContourClosure');
  if(!line){result.textContent='Сначала создай открытую линию забора.';apply.disabled=true;return;}
+ if(line.userData.contourClosureAnchorUuid)clearContourClosure(line);
  const plan=getContourClosurePlan(line);
  if(plan.error){result.textContent=plan.error;apply.disabled=true;return;}
  const total=plan.widths.reduce((sum,width)=>sum+width,0);
@@ -2004,7 +2005,7 @@ document.querySelector('#applyContourClosure').addEventListener('click',()=>{
  const height=Number(anchor.userData.nominalHeight)||Number(document.querySelector('#lineHeight').value)||1500;
  const originalTurn=Number(anchor.userData.turnAfterAngle)||0;
  anchor.userData.turnAfterAngle=plan.turn;
- line.userData.contourClosureAnchor=anchor;
+ line.userData.contourClosureAnchorUuid=anchor.uuid;
  line.userData.contourClosureOriginalTurn=originalTurn;
  plan.widths.forEach((width,index)=>{
   const piece=makeLineSection(width,height);
