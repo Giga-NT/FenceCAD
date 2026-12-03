@@ -1779,7 +1779,8 @@ function buildFenceLine(){
     sectionOrdinal++;
    }
    cursor.addScaledVector(direction,item.width);
-   totalBars+=Number(frame.userData.infillCount)||0;\n   piece.userData.nominalWidth=item.width;
+   totalBars+=Number(frame.userData.infillCount)||0;
+   piece.userData.nominalWidth=item.width;
    line.add(piece);
    if(item.type==='section'&&turnAfter>0&&sectionOrdinal===turnAfter)heading+=turnAngle;
   });
