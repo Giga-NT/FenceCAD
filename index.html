@@ -2198,7 +2198,11 @@ function toggleGate(gate){
   });
   if(!leaves.length)return;
   leaves.forEach(leaf=>{
-   leaf.rotation.set(0,opening?leaf.userData.openRotation:leaf.userData.closedRotation,0);
+   const hingeLeft=(leaf.userData.hingeSide||gate.userData.wicketHinge||'left')==='left';
+   const openAngle=Number.isFinite(leaf.userData.openRotation)
+    ?leaf.userData.openRotation
+    :(hingeLeft?-1:1)*THREE.MathUtils.degToRad(82);
+   leaf.rotation.set(0,opening?openAngle:0,0);
    leaf.updateMatrix();
   });
   gate.updateMatrixWorld(true);
@@ -2260,18 +2264,29 @@ function toggleGate(gate){
 }
 canvas.addEventListener('dblclick',event=>{
  const rect=canvas.getBoundingClientRect();
+ if(!rect.width||!rect.height)return;
  mouse.x=((event.clientX-rect.left)/rect.width)*2-1;
  mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;
  raycaster.setFromCamera(mouse,camera);
- const hits=raycaster.intersectObject(root,true);
+ // Пересекаем только видимые меши: затем поднимаемся по иерархии
+ // до группы калитки/ворот, даже если попали в ручку или петлю.
+ const meshes=[];
+ root.traverse(object=>{if(object.isMesh&&object.visible)meshes.push(object);});
+ const hits=raycaster.intersectObjects(meshes,false);
  let gate=null;
  for(const hit of hits){
   for(let node=hit.object;node&&node!==root;node=node.parent){
-   if(node.userData?.isFencePiece&&['gate','wicket'].includes(node.userData.productType)){gate=node;break;}
+   if(node.userData?.isFencePiece&&['gate','wicket'].includes(node.userData.productType)){
+    gate=node;break;
+   }
   }
   if(gate)break;
  }
- if(gate){toggleGate(gate);event.preventDefault();event.stopPropagation();}
+ if(gate){
+  toggleGate(gate);
+  event.preventDefault();
+  event.stopPropagation();
+ }
 });
 const dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0),dragPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3();let dragging=false,dragPointerId=null;
 canvas.addEventListener('pointerdown',event=>{
