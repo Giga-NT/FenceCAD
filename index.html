@@ -1731,6 +1731,16 @@ function buildFenceLine(){
     piece.userData.gateMechanism=gateMechanism;
     piece.userData.gateOpening=gateOpening;
     piece.name+=' · '+(gateMechanism==='sliding'?'откатные':'распашные')+(gateMechanism==='swing'?(gateOpening==='inward'?' · внутрь':' · наружу'):'');
+    if(gateMechanism==='swing'){
+     // Створка поворачивается вокруг левого петлевого края, а не вокруг центра.
+     const leaf=new THREE.Group();
+     leaf.name='Створка распашных ворот';
+     while(piece.children.length)leaf.add(piece.children[0]);
+     leaf.position.x=item.width/2;
+     leaf.rotation.y=(gateOpening==='inward'?1:-1)*THREE.MathUtils.degToRad(75);
+     piece.add(leaf);
+     piece.position.copy(cursor);
+    }
    }else{
     sectionOrdinal++;
    }
@@ -2149,6 +2159,14 @@ function fitScene(){
  return true;
 }
 
+function updateCameraClipPlanes(){
+ const distance=Math.max(.1,camera.position.distanceTo(controls.target));
+ camera.near=Math.max(.01,Math.min(1,distance*.0005));
+ camera.far=Math.max(50000,distance*12);
+ camera.updateProjectionMatrix();
+}
+controls.addEventListener('change',updateCameraClipPlanes);
+
 function fitSceneWhenReady(){
  requestAnimationFrame(()=>{
   resize();
@@ -2323,6 +2341,7 @@ resize();
 function animate(){
  requestAnimationFrame(animate);
  controls.update();
+ updateCameraClipPlanes();
  if(selectedHelper&&selected)selectedHelper.update();
  renderer.render(scene,camera);
 }
