@@ -1765,6 +1765,11 @@ function buildFenceLine(){
      }else{
       leafSource=cloneIndependent(piece);
      }
+     // cloneIndependent копирует мировое положение исходной детали. Внутри pivot створка
+     // должна иметь только локальные координаты, иначе после поворота линии её уносит.
+     leafSource.position.set(0,0,0);
+     leafSource.rotation.set(0,0,0);
+     leafSource.scale.set(1,1,1);
      piece.children.forEach(child=>disposeObject(child));
      piece.clear();
      const postMaterial=material(colors.dark||0x30363b);
@@ -2173,17 +2178,19 @@ function hitScene(event){
 }
 function toggleGate(gate){
  if(!gate?.userData?.isFencePiece||!['gate','wicket'].includes(gate.userData.productType))return;
- const line=gate.parent;
- if(!line?.userData?.isFenceLine)return;
  const opening=!gate.userData.gateIsOpen;
  const width=Number(gate.userData.gateWidth)||0;
  if(gate.userData.gateMechanism==='swing'){
-  gate.children.filter(child=>child.name.startsWith('Створка ')).forEach(leaf=>{
+  const leaves=gate.children.filter(child=>child.name.startsWith('Створка '));
+  if(!leaves.length)return;
+  leaves.forEach(leaf=>{
    leaf.rotation.y=opening?leaf.userData.openRotation:leaf.userData.closedRotation;
   });
   gate.userData.gateIsOpen=opening;
   return;
  }
+ const line=gate.parent;
+ if(!line?.userData?.isFenceLine)return;
  if(gate.userData.gateMechanism==='sliding'){
   const index=line.children.indexOf(gate);
   const clearanceFor=step=>{
