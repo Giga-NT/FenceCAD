@@ -29,6 +29,18 @@ button:hover{border-color:#d9aa6c}
 .tab[data-tab="imported"].active{background:linear-gradient(110deg,#936237,#624326);color:white;border-color:#e0b47c}
 .sideIntro{padding:5px 2px 14px;border-bottom:1px solid #414a51;margin-bottom:12px}.sideEyebrow{font-size:9px;letter-spacing:1.7px;color:#c49a6a;font-weight:700}.sideIntro h2{font-size:18px;line-height:1.2;margin:7px 0;color:#f1e4d3}.sideIntro p{font-size:11px;color:#aab3b9;line-height:1.45;margin:0}
 .workflowGroup{border:1px solid #414a51;border-radius:8px;background:#1a2127;margin:0 0 9px;overflow:hidden}.workflowGroup>summary{display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer;padding:11px 12px;min-height:58px}.workflowGroup>summary::-webkit-details-marker{display:none}.workflowGroup>summary:after{content:'＋';margin-left:auto;color:#d9aa6c;font-size:16px}.workflowGroup[open]>summary:after{content:'−'}.stepIcon{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:7px;background:#4a3827;color:#e7bd8e;font-size:11px;font-weight:800}.workflowGroup summary b,.workflowGroup summary small{display:block}.workflowGroup summary b{font-size:12px;color:#f0e4d6}.workflowGroup summary small{font-size:10px;color:#9daab2;margin-top:3px}.workflowBody{padding:0 11px 12px;border-top:1px solid #303a42}.fieldGrid{display:grid;gap:8px}.fieldGrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}.fieldGrid label{line-height:1.25;min-height:25px}.actionButton{width:100%;margin-top:10px;min-height:42px;font-weight:700}.actionButton span{font-size:16px;margin-right:5px}.compactActions{margin:8px 0 0}.compactActions button{font-size:11px}.mutedLabel{color:#87949c;font-weight:400}.sectionHeading{display:flex;align-items:center;gap:10px;margin:17px 0 10px;padding:0 2px}.sectionHeading>span{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#4a3827;color:#e7bd8e;font-size:19px}.sectionHeading b,.sectionHeading small{display:block}.sectionHeading b{font-size:13px;color:#f0e4d6}.sectionHeading small{font-size:10px;color:#9daab2;margin-top:3px}.insertSettings{padding:11px;background:#171e24;border:1px solid #46515a;border-radius:8px;margin-bottom:12px}.settingsTitle{font-size:11px;font-weight:700;color:#d9aa6c;margin-bottom:8px}.insertSettings .note{margin:5px 0 10px}.insertSettings .note b{color:#e1c19b}
+.workspaceSwitcher{display:flex;gap:5px;margin-left:12px}
+.workspaceSwitcher button{padding:7px 12px;font-size:11px;border:1px solid #53616a;background:#202a31;color:#cbd4da;border-radius:6px}
+.workspaceSwitcher button.active{background:#75532f;border-color:#c08a4d;color:#fff}
+#fenceWorkspace[hidden],#cadWorkspace[hidden]{display:none!important}
+#replaceSelectedSection,#useSelectedAsFenceSection{width:100%;margin:7px 0}
+#sectionReplaceDialog{position:fixed;inset:0;z-index:3000;background:#000b;display:flex;align-items:center;justify-content:center;padding:18px}
+#sectionReplaceDialog[hidden]{display:none}
+#sectionReplaceDialog .replaceCard{width:min(420px,100%);background:#1b252d;border:1px solid #b98e61;border-radius:12px;padding:18px;color:#edf1f3;box-shadow:0 12px 40px #000b}
+#sectionReplaceDialog h3{margin:0 0 8px;color:#f0d2aa;font-size:17px}
+#sectionReplaceDialog p{font-size:12px;line-height:1.5;color:#bac5cb}
+#sectionReplaceDialog button{width:100%;margin-top:8px;min-height:42px}
+#sectionReplaceDialog .replaceCancel{background:#303a42}
 .catalog{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 #importTools{display:none;grid-column:1/-1;gap:6px;margin:0 0 10px}
 #importTools.visible{display:grid}
@@ -182,6 +194,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <header>
  <div class="brand"><span class="brandMark">F</span><div><b>FENCE CAD</b><small>КОНСТРУКТОР ОГРАЖДЕНИЙ</small></div></div>
  <div class="headerActions">
+  <div class="workspaceSwitcher" role="group" aria-label="Рабочий модуль"><button id="workspaceCad" type="button">CAD</button><button id="workspaceFence" type="button" class="active">ЗАБОР</button></div>
   <button id="openModels" class="modelsLaunch"><span>▦</span> 3D МОДЕЛИ</button>
   <button id="openLibrary">☰ Каталог</button>
   <button id="openProperties">⚙ Свойства</button>
@@ -192,6 +205,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <div class="app">
 
 <aside id="libraryPanel">
+<div id="fenceWorkspace">
 <div class="simpleIntro">
  <div class="simpleEyebrow">FENCE CAD</div>
  <h2>Создаём ограждение</h2>
@@ -284,8 +298,10 @@ aside{min-width:0;overscroll-behavior:contain}
  </div>
 </details>
 
+</div>
+<div id="cadWorkspace" hidden>
 <div class="libraryTitle">
- <div><span class="simpleIcon">✥</span><div><b>Добавить элементы</b><small>Выбери украшение или готовую 3D-модель</small></div></div>
+ <div><span class="simpleIcon">✥</span><div><b>CAD — библиотека 3D-моделей</b><small>Импорт, украшения и готовые модели</small></div></div>
 </div>
 
 <div class="insertSettings">
@@ -317,8 +333,10 @@ aside{min-width:0;overscroll-behavior:contain}
  <select id="modelSort"><option value="name">По названию А–Я</option><option value="nameDesc">По названию Я–А</option><option value="category" selected>По категориям</option></select>
 </div>
 <div id="catalog" class="catalog"></div>
+</div>
 </aside>
 
+<div id="sectionReplaceDialog" hidden><div class="replaceCard"><h3>Как установить модель?</h3><p>Выбранная модель заменит только выделенную секцию. Выбери, как обработать её размеры.</p><button id="replaceFit" class="primary" type="button">Подогнать под размер проёма</button><button id="replaceOriginal" type="button">Сохранить размер модели из библиотеки</button><button id="replaceCancel" class="replaceCancel" type="button">Отмена</button></div></div>
 <main id="viewport">
 <canvas id="view"></canvas>
 
@@ -343,7 +361,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <h3>Свойства элемента</h3>
 
 <div id="selection" class="empty">Выбери элемент в сцене.</div>
-<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div id="gateFloatTools" class="gateFloatTools" style="display:none"><button id="gateFloatHandle" type="button" class="gateFloatHandle" title="Открыть инструменты ворот или калитки">⚙</button><div id="gateFloatPanel" class="gateFloatPanel" hidden><b id="gateFloatTitle">Инструменты</b><div class="gateFloatRow"><button id="gateFloatToggle" type="button">Открыть</button><button id="gateFloatMove" type="button">Переместить</button></div><label>Ширина, мм <button class="infoTip" type="button" title="Общая ширина проёма между крайними опорами.">i</button><input id="gateFloatWidth" type="number" min="300" max="6000" step="10"></label><label>Высота, мм <button class="infoTip" type="button" title="Высота конструкции от уровня земли до верхней точки.">i</button><input id="gateFloatHeight" type="number" min="300" max="4000" step="10"></label><label>Глубина, мм <button class="infoTip" type="button" title="Толщина конструкции по глубине.">i</button><input id="gateFloatDepth" type="number" min="20" max="1000" step="10"></label><button id="gateFloatApply" type="button" class="actionButton">Применить размеры</button><small><button class="infoTip" type="button" title="Включает режим перемещения: выделенный объект можно перетащить мышью в 3D-сцене.">i</button> Перемещение выполняется перетаскиванием в режиме перемещения.</small></div></div><div id="lineEditTools" class="selectionHelp" style="display:none"><b>Редактирование выбранного элемента линии</b><div id="lineSelectedHint" class="selectionHelp">Выбранный элемент</div><div class="row"><label style="flex:1">Ширина добавляемой секции, мм<input id="insertSectionWidth" type="number" min="300" max="6000" step="50" value="1250"></label><label style="flex:1">Поворот после элемента, °<input id="insertTurnAngle" type="number" min="-180" max="180" step="5" value="90"></label></div><div class="row"><button id="insertSectionAfter" class="actionButton">＋ Добавить секцию после неё</button><button id="addTurnAfter" class="actionButton">↪ Поворот после неё</button></div><div class="selectionHelp">Сначала щёлкни по нужной секции в 3D — она выделится целиком. Затем добавляй продолжение именно после неё. Ворота и калитку можно вставить перетаскиванием на секцию.</div></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
+<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="useSelectedAsFenceSection" class="actionButton" style="display:none">Сделать модель секцией забора</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div id="gateFloatTools" class="gateFloatTools" style="display:none"><button id="gateFloatHandle" type="button" class="gateFloatHandle" title="Открыть инструменты ворот или калитки">⚙</button><div id="gateFloatPanel" class="gateFloatPanel" hidden><b id="gateFloatTitle">Инструменты</b><div class="gateFloatRow"><button id="gateFloatToggle" type="button">Открыть</button><button id="gateFloatMove" type="button">Переместить</button></div><label>Ширина, мм <button class="infoTip" type="button" title="Общая ширина проёма между крайними опорами.">i</button><input id="gateFloatWidth" type="number" min="300" max="6000" step="10"></label><label>Высота, мм <button class="infoTip" type="button" title="Высота конструкции от уровня земли до верхней точки.">i</button><input id="gateFloatHeight" type="number" min="300" max="4000" step="10"></label><label>Глубина, мм <button class="infoTip" type="button" title="Толщина конструкции по глубине.">i</button><input id="gateFloatDepth" type="number" min="20" max="1000" step="10"></label><button id="gateFloatApply" type="button" class="actionButton">Применить размеры</button><small><button class="infoTip" type="button" title="Включает режим перемещения: выделенный объект можно перетащить мышью в 3D-сцене.">i</button> Перемещение выполняется перетаскиванием в режиме перемещения.</small></div></div><div id="lineEditTools" class="selectionHelp" style="display:none"><b>Редактирование выбранного элемента линии</b><div id="lineSelectedHint" class="selectionHelp">Выбранный элемент</div><div class="row"><label style="flex:1">Ширина добавляемой секции, мм<input id="insertSectionWidth" type="number" min="300" max="6000" step="50" value="1250"></label><label style="flex:1">Поворот после элемента, °<input id="insertTurnAngle" type="number" min="-180" max="180" step="5" value="90"></label></div><div class="row"><button id="insertSectionAfter" class="actionButton">＋ Добавить секцию после неё</button><button id="addTurnAfter" class="actionButton">↪ Поворот после неё</button></div><button id="replaceSelectedSection" class="actionButton" style="display:none">▧ Заменить секцию 3D-моделью</button><div class="selectionHelp">Сначала щёлкни по нужной секции в 3D — она выделится целиком. Затем добавляй продолжение именно после неё. Ворота и калитку можно вставить перетаскиванием на секцию.</div></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
 
 <div id="props" style="display:none">
 
@@ -1068,10 +1086,121 @@ let activeTab='scroll';
 let frame=null;
 let productType='section';
 let showGrid=true;
+let workspaceMode='fence';
+let pendingSectionReplacement=null;
 
 const raycaster=new THREE.Raycaster();
 const mouse=new THREE.Vector2();
 
+function setWorkspaceMode(mode){
+ workspaceMode=mode==='cad'?'cad':'fence';
+ const fence=document.querySelector('#fenceWorkspace'),cad=document.querySelector('#cadWorkspace');
+ if(fence)fence.hidden=workspaceMode!=='fence';
+ if(cad)cad.hidden=workspaceMode!=='cad';
+ document.querySelector('#workspaceCad')?.classList.toggle('active',workspaceMode==='cad');
+ document.querySelector('#workspaceFence')?.classList.toggle('active',workspaceMode==='fence');
+ document.querySelector('#openModels')?.classList.toggle('active',workspaceMode==='cad');
+}
+document.querySelector('#workspaceCad').addEventListener('click',()=>setWorkspaceMode('cad'));
+document.querySelector('#workspaceFence').addEventListener('click',()=>setWorkspaceMode('fence'));
+function openFenceModelLibrary(){
+ setWorkspaceMode('cad');
+ activateCatalogTab('imported');
+ if(window.matchMedia('(max-width: 900px)').matches){
+  document.body.classList.remove('properties-open');
+  document.body.classList.add('library-open');
+ }
+}
+document.querySelector('#replaceSelectedSection').addEventListener('click',()=>{
+ const piece=getSelectedFencePiece();
+ if(!piece||piece.userData.productType!=='section')return;
+ pendingSectionReplacement=piece;
+ openFenceModelLibrary();
+ document.querySelector('#modelCategory').value='sections';
+ renderCatalog();
+});
+function makeSelectedModelFenceSection(){
+ const model=selected;
+ if(!model||!(model.userData?.isDecoration||model.userData?.isUploadedModel)||getSelectedFencePiece())return;
+ model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model);
+ const dims=bounds.getSize(new THREE.Vector3());
+ if(dims.x<1||dims.y<1){alert('Не удалось определить габариты модели.');return;}
+ const worldPosition=model.position.clone(),worldRotation=model.rotation.clone();
+ const line=new THREE.Group();
+ line.name='Забор из 3D-моделей';
+ line.userData.isFenceLine=true;
+ line.position.copy(worldPosition);
+ line.rotation.y=worldRotation.y;
+ if(model.parent)model.parent.remove(model);
+ model.position.set(0,0,0);model.rotation.set(0,0,0);
+ model.userData.isDecoration=false;
+ model.userData.isUploadedModel=false;
+ model.userData.isFencePiece=true;
+ model.userData.productType='section';
+ model.userData.isFenceLineItem=true;
+ model.userData.nominalWidth=dims.x;
+ model.userData.nominalHeight=dims.y;
+ model.userData.lineItemIndex=0;
+ model.userData.turnAfterAngle=0;
+ model.userData.manualPosition=false;
+ line.add(model);root.add(line);
+ reflowFenceLine(line);
+ selectObject(model);
+ document.querySelector('#lineBuilderResult').textContent='Модель добавлена как первая секция забора. Теперь можно добавлять следующие секции.';
+ setWorkspaceMode('fence');
+}
+document.querySelector('#useSelectedAsFenceSection').addEventListener('click',makeSelectedModelFenceSection);
+function showSectionReplacementChoice(wrapper,target,button){
+ const dialog=document.querySelector('#sectionReplaceDialog');
+ dialog.hidden=false;
+ const finish=(fit)=>{
+  dialog.hidden=true;
+  if(!target?.parent){pendingSectionReplacement=null;return;}
+  target.updateMatrixWorld(true);wrapper.updateMatrixWorld(true);
+  const targetBox=new THREE.Box3().setFromObject(target);
+  const modelBox=new THREE.Box3().setFromObject(wrapper);
+  const targetSize=targetBox.getSize(new THREE.Vector3());
+  const modelSize=modelBox.getSize(new THREE.Vector3());
+  if(fit&&modelSize.x>0&&modelSize.y>0&&modelSize.z>0){
+   wrapper.scale.set(targetSize.x/modelSize.x,targetSize.y/modelSize.y,targetSize.z/modelSize.z);
+  }
+  const parent=target.parent;
+  const oldIndex=parent.children.indexOf(target);
+  const oldUserData={...target.userData};
+  const oldPosition=target.position.clone(),oldRotation=target.rotation.clone();
+  // Переносим пользовательский декор, прикреплённый к старой секции.
+  target.children.filter(child=>child.userData?.isDecoration).forEach(child=>{target.remove(child);wrapper.add(child);});
+  wrapper.name=wrapper.name||'Секция из библиотеки';
+  Object.assign(wrapper.userData,oldUserData);
+  wrapper.userData.isFencePiece=true;
+  wrapper.userData.productType='section';
+  wrapper.userData.isFenceLineItem=true;
+  wrapper.userData.isDecoration=false;
+  wrapper.userData.isLibraryReplacement=true;
+  wrapper.userData.sourcePath=wrapper.userData.sourcePath||'';
+  wrapper.userData.nominalWidth=fit?(Number(oldUserData.nominalWidth)||targetSize.x):modelSize.x;
+  wrapper.userData.nominalHeight=fit?(Number(oldUserData.nominalHeight)||targetSize.y):modelSize.y;
+  wrapper.userData.manualPosition=false;
+  wrapper.position.copy(oldPosition);wrapper.rotation.copy(oldRotation);
+  parent.add(wrapper);
+  if(oldIndex>=0){parent.children.splice(parent.children.indexOf(wrapper),1);parent.children.splice(oldIndex,0,wrapper);}
+  parent.remove(target);
+  disposeObject(target);
+  if(parent.userData?.isFenceLine)reflowFenceLine(parent);
+  selectObject(wrapper);
+  pendingSectionReplacement=null;
+  setWorkspaceMode('fence');
+  if(button){button.disabled=false;button.querySelector('small').textContent='Модель заменяет секцию';}
+  fitSceneWhenReady();
+ };
+ document.querySelector('#replaceFit').onclick=()=>finish(true);
+ document.querySelector('#replaceOriginal').onclick=()=>finish(false);
+ document.querySelector('#replaceCancel').onclick=()=>{
+  dialog.hidden=true;pendingSectionReplacement=null;
+  if(button){button.disabled=false;button.querySelector('small').textContent='Загрузка отменена';}
+ };
+}
 function loadImportedModel(asset){
  const isGLB=asset.path.toLowerCase().split('?')[0].endsWith('.glb');
  const loader=isGLB?new GLTFLoader():new FBXLoader();
@@ -1105,6 +1234,11 @@ function loadImportedModel(asset){
   wrapper.traverse(child=>{
    if(child.isMesh){child.castShadow=true;child.receiveShadow=true;}
   });
+  if(pendingSectionReplacement){
+   const target=pendingSectionReplacement;
+   showSectionReplacementChoice(wrapper,target,button);
+   return;
+  }
   const targetPiece=getSelectedFencePiece();
   if(targetPiece&&targetPiece.userData.productType==='section'){
    wrapper.position.set(0,0,60);
@@ -1513,6 +1647,7 @@ document.querySelectorAll('.tab').forEach(button=>{
  button.addEventListener('click',()=>activateCatalogTab(button.dataset.tab));
 });
 document.querySelector('#openModels').addEventListener('click',()=>{
+ setWorkspaceMode('cad');
  activateCatalogTab('imported');
  if(window.matchMedia('(max-width: 900px)').matches){
   document.body.classList.remove('properties-open');
@@ -2165,6 +2300,10 @@ function refreshSelectionTools(){
  tools.style.display='block';
  const owningPiece=getSelectedFencePiece();
  if(applyAll)applyAll.style.display=owningPiece?.userData.productType==='section'?'block':'none';
+ const replaceButton=document.querySelector('#replaceSelectedSection');
+ if(replaceButton)replaceButton.style.display=owningPiece?.userData.productType==='section'?'block':'none';
+ const useAsSection=document.querySelector('#useSelectedAsFenceSection');
+ if(useAsSection)useAsSection.style.display=(!owningPiece&&(selected.userData?.isDecoration||selected.userData?.isUploadedModel))?'block':'none';
  const isGate=!!owningPiece&&['gate','wicket'].includes(owningPiece.userData.productType);
  if(gateButton){
   gateButton.hidden=!isGate;
