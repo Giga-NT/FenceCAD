@@ -2883,10 +2883,16 @@ function stopDragging(event){
     if(target)break;
    }
    if(target){
+    // Ворота/калитка занимают место выбранной секции, а не накладываются поверх неё.
     const remaining=[...line.children].filter(piece=>piece!==draggedObject);
     const to=remaining.indexOf(target);
+    // Поворот после заменяемой секции должен остаться на том же месте линии.
+    draggedObject.userData.turnAfterAngle=Number(target.userData.turnAfterAngle)||Number(draggedObject.userData.turnAfterAngle)||0;
+    line.remove(target);
+    disposeObject(target);
     insertLineItem(line,draggedObject,to);
-    document.querySelector('#lineBuilderResult').textContent='Элемент вставлен в линию перед выбранной секцией. Остальные секции сдвинуты.';
+    const label=draggedObject.userData.productType==='wicket'?'Калитка':'Ворота';
+    document.querySelector('#lineBuilderResult').textContent=label+' заменили выбранную секцию. Соседние элементы перестроены.';
    }else{
     // Если ворота/калитку отпустили не над секцией, сохраняем их новое положение.
     // Флаг не даёт следующему reflowFenceLine автоматически вернуть элемент на старое место.
