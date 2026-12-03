@@ -1266,8 +1266,6 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    replacement.name=replacement.name||'Секция из библиотеки';
    Object.assign(replacement.userData,oldUserData,replacementData);
    const preservedType=['section','gate','wicket'].includes(oldUserData.productType)?oldUserData.productType:'section';
-   let savedWicketHinge=oldUserData.wicketHinge||oldUserData.hingeSide||null;
-   target.traverse(child=>{if(!savedWicketHinge&&child.userData?.isGateLeafPivot)savedWicketHinge=child.userData.hingeSide||null;});
    replacement.userData.isFencePiece=true;replacement.userData.productType=preservedType;
    replacement.userData.isFenceLineItem=true;replacement.userData.isDecoration=false;
    replacement.userData.isLibraryReplacement=true;replacement.userData.sourcePath=replacementData.sourcePath||'';
@@ -1288,13 +1286,13 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
      }
     });
     replacement.scale.set(1,1,1);
-    replacement.traverse(child=>{if(child.userData?.isGateLeafPivot){child.userData.openRotation=swingOpeningAngle(oldUserData.gateOpening||'inward',child.userData.hingeSide);child.userData.closedRotation=0;}});
+    replacement.traverse(child=>{if(child.userData?.isGateLeafPivot){child.userData.openRotation=getSwingOpenRotation(child.userData.hingeSide,oldUserData.gateOpening||'inward');child.userData.closedRotation=0;}});
     replacement.userData.gateLeafCount=2;replacement.userData.gateIsOpen=false;
    }else if((preservedType==='gate'||preservedType==='wicket')&&oldUserData.gateMechanism!=='sliding'){
     const pivot=new THREE.Group();
     pivot.name='Створка 1 · библиотечная модель';
     pivot.userData.isGateLeafPivot=true;
-    pivot.userData.hingeSide=preservedType==='wicket'?(savedWicketHinge||'left'):(oldUserData.hingeSide||'left');
+    pivot.userData.hingeSide=preservedType==='wicket'?(oldUserData.wicketHinge||'left'):(oldUserData.hingeSide||'left');
     // Вращаем вокруг боковой кромки в уже ориентированных координатах.
     // Масштаб переносим с внешней группы на полотно: иначе неравномерный
     // scale родителя и поворот дочернего pivot визуально деформируют створку.
@@ -1320,7 +1318,7 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
     replacement.scale.set(1,1,1);
     pivot.userData.hingeAxis=hingeAxis;
     const savedOpening=oldUserData.gateOpening||'inward';
-    pivot.userData.openRotation=swingOpeningAngle(savedOpening,pivot.userData.hingeSide);
+    pivot.userData.openRotation=getSwingOpenRotation(pivot.userData.hingeSide,savedOpening);
     pivot.userData.closedRotation=0;
     pivot.userData.leafContent=content;
     replacement.add(pivot);
@@ -1362,7 +1360,7 @@ function loadImportedModel(asset){
     const pivot=new THREE.Group();pivot.name=(side==='left'?'Левая':'Правая')+' створка распашных ворот';
     pivot.userData.isGateLeafPivot=true;pivot.userData.hingeSide=hinge;pivot.userData.hingeAxis='x';
     pivot.userData.closedRotation=0;
-    pivot.userData.openRotation=(side==='left'?-1:1)*THREE.MathUtils.degToRad(82);
+    pivot.userData.openRotation=getSwingOpenRotation(hinge,'inward');
     const center=box.getCenter(new THREE.Vector3()),content=new THREE.Group();
     content.name='Полотно '+(side==='left'?'левой':'правой')+' створки';
     part.object.position.x=side==='left'?-box.min.x:-box.max.x;
@@ -1898,7 +1896,16 @@ function createBeam(parent,a,b,width,depth,mat,shape="square"){
  return mesh;
 }
 
-function makeFrame(){
+// Фурнитура (петли, замок, ручка) находится на стороне улицы (+Z).
+// Поэтому "внутрь участка" должно поворачивать створку в сторону -Z,
+// а "наружу" — в сторону +Z.
+function getSwingOpenRotation(hingeSide,opening){
+ const hingeLeft=hingeSide==='left';
+ const inward=(opening||'inward')==='inward';
+ return (inward?(hingeLeft?1:-1):(hingeLeft?-1:1))*THREE.MathUtils.degToRad(82);
+}
+
+function makeFrame(options={}){
  const currentType=productType;
  if(frame){
   root.remove(frame);
@@ -1974,8 +1981,8 @@ function makeFrame(){
     wheel.castShadow=true;frame.add(wheel);
    });
   }
-  const wicketHinge=document.querySelector('#lineWicketHinge')?.value||'left';
-  const hingeX=(currentType==='wicket'&&wicketHinge==='right')?w/2-postW/2:-w/2+postW/2;
+  const wicketHinge=options.hingeSide||(currentType==='wicket'?(document.querySelector('#lineWicketHinge')?.value||'left'):'left');
+  const hingeX=wicketHinge==='right'?w/2-postW/2:-w/2+postW/2;
   const hingeRadius=Math.max(8,Math.min(16,postW*0.16));
   [h*0.22,h*0.78].forEach(y=>{
    const barrel=new THREE.Mesh(new THREE.CylinderGeometry(hingeRadius,hingeRadius,58,20),hingeMat.clone());
@@ -1987,15 +1994,15 @@ function makeFrame(){
    plate.position.set(hingeX-postW*0.28,y,postD/2+34);
    plate.castShadow=true;frame.add(plate);
   });
-  const latchX=(currentType==='wicket'&&wicketHinge==='right')?-w/2+postW/2:w/2-postW/2;
+  const latchX=wicketHinge==='right'?-w/2+postW/2:w/2-postW/2;
   const latchY=h*0.52;
   const latch=new THREE.Mesh(new THREE.BoxGeometry(34,76,12),hingeMat.clone());
   latch.name='Корпус замка';
-  latch.position.set(latchX+(currentType==='wicket'&&wicketHinge==='right'?-postW*0.22:postW*0.22),latchY,postD/2+8);
+  latch.position.set(latchX+(wicketHinge==='right'?-postW*0.22:postW*0.22),latchY,postD/2+8);
   latch.castShadow=true;frame.add(latch);
   const handle=new THREE.Mesh(new THREE.BoxGeometry(72,9,12),hingeMat.clone());
   handle.name='Ручка калитки';
-  handle.position.set(latchX+(currentType==='wicket'&&wicketHinge==='right'?-postW*0.22-24:postW*0.22-24),latchY-22,postD/2+18);
+  handle.position.set(latchX+(wicketHinge==='right'?-postW*0.22-24:postW*0.22-24),latchY-22,postD/2+18);
   handle.castShadow=true;frame.add(handle);
  }
 
@@ -2145,24 +2152,6 @@ function buildFenceLine(){
      // Створки закреплены на неподвижных крайних столбах и вращаются от внешних петель навстречу друг другу.
      const leafCount=isWicket?wicketLeaves:gateLeaves;
      const leafWidth=item.width/leafCount;
-     let leafSource;
-     if(leafCount===2){
-      document.querySelector('#panelW').value=String(leafWidth);
-      makeFrame();
-      leafSource=cloneIndependent(frame);
-     }else{
-      leafSource=cloneIndependent(piece);
-     }
-     // cloneIndependent копирует мировое положение исходной детали. Внутри pivot створка
-     // должна иметь только локальные координаты, иначе после поворота линии её уносит.
-     leafSource.position.set(0,0,0);
-     leafSource.rotation.set(0,0,0);
-     leafSource.scale.set(1,1,1);
-     // Вложенная геометрия створки не является отдельной калиткой.
-     // Иначе hitScene/getSelectedFencePiece находят её раньше внешней группы,
-     // а toggleGate не видит родительский поворотный шарнир.
-     leafSource.userData.isFencePiece=false;
-     delete leafSource.userData.productType;
      piece.children.forEach(child=>disposeObject(child));
      piece.clear();
      const postMaterial=material(colors.dark||0x30363b);
@@ -2180,13 +2169,24 @@ function buildFenceLine(){
      for(let leafIndex=0;leafIndex<leafCount;leafIndex++){
       const pivot=new THREE.Group();
       pivot.name='Створка '+(leafIndex+1)+' распашных ворот';
-      const leaf=cloneIndependent(leafSource);
-      // cloneIndependent копирует userData; сбрасываем маркер самостоятельного элемента
-      // на створке, чтобы выбор поднимался до внешней группы калитки.
+      // Левая и правая створки собираются отдельно, чтобы петли и замок
+      // оказались на своих сторонах. Иначе правая створка открывалась бы
+      // вокруг правого края, но с фурнитурой левой створки.
+      const hingeSide=isWicket?(wicketLeaves===2?(leafIndex===0?'left':'right'):wicketHinge):(leafIndex===0?'left':'right');
+      document.querySelector('#panelW').value=String(leafWidth);
+      makeFrame({hingeSide});
+      const leaf=cloneIndependent(frame);
+      // cloneIndependent копирует мировое положение исходной детали. Внутри pivot створка
+      // должна иметь только локальные координаты, иначе после поворота линии её уносит.
+      leaf.position.set(0,0,0);
+      leaf.rotation.set(0,0,0);
+      leaf.scale.set(1,1,1);
+      // Вложенная геометрия створки не является отдельной калиткой.
+      // Иначе hitScene/getSelectedFencePiece находят её раньше внешней группы,
+      // а toggleGate не видит родительский поворотный шарнир.
       leaf.userData.isFencePiece=false;
       delete leaf.userData.productType;
       // Наружный боковой столб остаётся неподвижным на опоре; на створке удаляем его дубль.
-      const hingeSide=isWicket?(wicketLeaves===2?(leafIndex===0?'left':'right'):wicketHinge):(leafIndex===0?'left':'right');
       const hingePost=leaf.children.find(child=>child.userData.framePost===hingeSide);
       if(hingePost){leaf.remove(hingePost);disposeObject(hingePost);}
       const hingeLeft=hingeSide==='left';
@@ -2196,13 +2196,9 @@ function buildFenceLine(){
       pivot.userData.isGateLeafPivot=true;
       pivot.userData.hingeSide=hingeSide;
       pivot.userData.closedRotation=0;
-      // Калитка открывается на сторону установки петель (+Z):
-      // при левых петлях вращение отрицательное, при правых — положительное.
-      // Для ворот сохраняем прежнее управление направлением "внутрь/наружу".
-      pivot.userData.openRotation=swingOpeningAngle(itemOpening,hingeSide);
+      pivot.userData.openRotation=getSwingOpenRotation(hingeSide,itemOpening);
       piece.add(pivot);
      }
-     disposeObject(leafSource);
      piece.userData.gateLeafCount=leafCount;
      piece.userData.slidingSide=slidingSide;
      // Центр группы совпадает с центром проёма; петли створок заданы от его краёв.
@@ -2252,6 +2248,30 @@ function buildFenceLine(){
  fitSceneWhenReady();
 }
 document.querySelector('#buildFenceLine').addEventListener('click',buildFenceLine);
+
+// Меняем направление уже собранных ворот/калитки сразу, не пересобирая линию.
+function applyGateOpeningSetting(type,opening){
+ const line=root.children.find(child=>child.userData.isFenceLine);
+ if(!line)return;
+ let changed=false;
+ line.children.forEach(gate=>{
+  if(!gate.userData?.isFencePiece||gate.userData.productType!==type||gate.userData.gateMechanism!=='swing')return;
+  gate.userData.gateOpening=opening;
+  gate.traverse(child=>{
+   if(!child.userData?.isGateLeafPivot)return;
+   child.userData.openRotation=getSwingOpenRotation(child.userData.hingeSide,opening);
+   child.userData.openRotationEuler=null;
+   changed=true;
+  });
+  if(gate.userData.gateIsOpen){
+   gate.userData.gateIsOpen=false;
+   toggleGate(gate);
+  }
+ });
+ if(changed)recordHistory();
+}
+document.querySelector('#lineGateOpening').addEventListener('change',event=>applyGateOpeningSetting('gate',event.target.value));
+document.querySelector('#lineWicketOpening').addEventListener('change',event=>applyGateOpeningSetting('wicket',event.target.value));
 
 function getFenceLineEnd(line){
  if(!line?.userData?.isFenceLine)return null;
@@ -2808,47 +2828,76 @@ document.querySelector('#gateFloatMove').addEventListener('click',()=>{
  moveMode=true;controls.enabled=false;refreshSelectionTools();
  document.querySelector('#gateFloatPanel').hidden=true;
 });
-function setSelectedWicketHingeSide(side){
- const gate=getSelectedFencePiece();
- if(!gate||gate.userData.productType!=='wicket'||!['left','right'].includes(side))return;
+function setWicketHingeSide(gate,side){
+ if(!gate||gate.userData.productType!=='wicket'||!['left','right'].includes(side))return false;
  const pivots=[];
  gate.traverse(child=>{if(child.userData?.isGateLeafPivot)pivots.push(child);});
- if(!pivots.length)return;
+ // Для двойной калитки стороны петель уже заданы: левая и правая створки.
+ if(pivots.length!==1)return false;
  const width=Number(gate.userData.gateWidth)||Number(gate.userData.nominalWidth)||0;
  // Для одинарной калитки переносим весь узел петли вместе с полотном.
  // Не пересчитываем bounding box: он зависит от поворота/масштаба GLB
  // и ранее сбрасывал локальное смещение полотна.
- if(pivots.length===1){
-  const pivot=pivots[0];
-  const content=pivot.userData.leafContent||pivot.children[0];
-  if(!content)return;
-  const axis=pivot.userData.hingeAxis||'x';
-  if(axis==='x'){
-   pivot.position.x=side==='left'?-width/2:width/2;
-   content.position.x=side==='left'?width/2:-width/2;
-  }else{
-   pivot.position.z=side==='left'?-width/2:width/2;
-   content.position.z=side==='left'?width/2:-width/2;
-  }
-  pivot.userData.hingeSide=side;
-  const inward=(gate.userData.gateOpening||'inward')==='inward';
-   pivot.userData.openRotation=swingOpeningAngle(gate.userData.gateOpening||'inward',side);
-  pivot.userData.closedRotation=0;
-  pivot.userData.closedRotationEuler=null;
-  pivot.userData.openRotationEuler=null;
-  pivot.rotation.set(0,0,0);
-  gate.children.filter(child=>child.name==='Неподвижный столб петель калитки').forEach(post=>{
-   post.position.x=side==='left'?-width/2:width/2;
+ const pivot=pivots[0];
+ const content=pivot.userData.leafContent||pivot.children[0];
+ if(!content)return false;
+ const axis=pivot.userData.hingeAxis||'x';
+ const previousSide=pivot.userData.hingeSide||'left';
+ if(axis==='x'){
+  pivot.position.x=side==='left'?-width/2:width/2;
+  content.position.x=side==='left'?width/2:-width/2;
+ }else{
+  pivot.position.z=side==='left'?-width/2:width/2;
+  content.position.z=side==='left'?width/2:-width/2;
+ }
+ // При смене стороны нужно перенести не только шарнир, но и фурнитуру,
+ // иначе справа останутся петли левой створки.
+ if(previousSide!==side){
+  const hardwareNames=['Петля калитки','Крепление петли','Корпус замка','Ручка калитки'];
+  content.traverse(child=>{
+   if(child.isMesh&&hardwareNames.includes(child.name)){
+    child.position.x*=-1;
+   }
+   if(child.userData?.framePost){
+    child.userData.framePost=child.userData.framePost==='left'?'right':'left';
+    child.name=child.userData.framePost==='left'?'Левый боковой столб рамы':'Правый боковой столб рамы';
+    child.position.x*=-1;
+   }
   });
  }
+ pivot.userData.hingeSide=side;
+ pivot.userData.openRotation=getSwingOpenRotation(side,gate.userData.gateOpening||'inward');
+ pivot.userData.closedRotation=0;
+ pivot.userData.closedRotationEuler=null;
+ pivot.userData.openRotationEuler=null;
+ pivot.rotation.set(0,0,0);
+ gate.children.filter(child=>child.name==='Неподвижный столб петель калитки').forEach(post=>{
+  post.position.x=side==='left'?-width/2:width/2;
+ });
  gate.userData.wicketHinge=side;
  gate.userData.gateIsOpen=false;
  gate.userData.gateState='closed';
  gate.updateMatrixWorld(true);
+ return true;
+}
+function setSelectedWicketHingeSide(side){
+ const gate=getSelectedFencePiece();
+ if(!setWicketHingeSide(gate,side))return;
  syncGateFloatTools();
  recordHistory();
 }
+function applyWicketHingeSetting(side){
+ const line=root.children.find(child=>child.userData.isFenceLine);
+ if(!line)return;
+ let changed=false;
+ line.children.forEach(gate=>{
+  if(!gate.userData?.isFencePiece||gate.userData.productType!=='wicket')return;
+  if(setWicketHingeSide(gate,side))changed=true;
+ });
+ if(changed){syncGateFloatTools();recordHistory();}
+}
 document.querySelector('#gateHingeSide').addEventListener('change',event=>setSelectedWicketHingeSide(event.target.value));
+document.querySelector('#lineWicketHinge').addEventListener('change',event=>applyWicketHingeSetting(event.target.value));
 document.querySelector('#gateFloatApply').addEventListener('click',()=>{
  const gate=getSelectedFencePiece();
  if(!gate||!['gate','wicket'].includes(gate.userData.productType)||gate.userData.locked)return;
@@ -2873,7 +2922,12 @@ function syncGateFloatTools(){
  document.querySelector('#gateFloatHeight').value=Math.round(Number(gate.userData.gateHeight)||Number(gate.userData.nominalHeight)||1500);
  document.querySelector('#gateFloatDepth').value=Math.round(Number(gate.userData.gateDepth)||80);
  const hingeWrap=document.querySelector('#gateHingeSideWrap');
- if(hingeWrap){hingeWrap.hidden=gate.userData.productType!=='wicket'||gate.userData.gateMechanism==='sliding';document.querySelector('#gateHingeSide').value=gate.userData.wicketHinge||'left';}
+ if(hingeWrap){
+  let leafCount=0;
+  gate.traverse(child=>{if(child.userData?.isGateLeafPivot)leafCount++;});
+  hingeWrap.hidden=gate.userData.productType!=='wicket'||gate.userData.gateMechanism==='sliding'||leafCount>1;
+  document.querySelector('#gateHingeSide').value=gate.userData.wicketHinge||'left';
+ }
 }
 function updateGateFloatPosition(){
  const gate=getSelectedFencePiece();
@@ -2990,13 +3044,6 @@ function hitScene(event){
  if(part)return part;
  return piece||null;
 }
-// Угол открытия относительно стороны улицы (+Z): внутрь участка — по -Z.
-function swingOpeningAngle(opening,hingeSide){
- const left=hingeSide==='left';
- const inward=opening==='inward';
- const sign=inward?(left?1:-1):(left?-1:1);
- return sign*THREE.MathUtils.degToRad(82);
-}
 function toggleGate(gate){
  if(!gate?.userData?.isFencePiece||!['gate','wicket'].includes(gate.userData.productType))return;
  // Сверяем сохранённый флаг с фактическим положением створок. Это защищает
@@ -3020,8 +3067,8 @@ function toggleGate(gate){
    return;
   }
   leaves.forEach(leaf=>{
-   const hingeLeft=(leaf.userData.hingeSide||gate.userData.wicketHinge||'left')==='left';
-   const openAngle=Number.isFinite(leaf.userData.openRotation)?leaf.userData.openRotation:swingOpeningAngle(gate.userData.gateOpening||'inward',leaf.userData.hingeSide||gate.userData.wicketHinge||'left');
+    const leafHingeSide=leaf.userData.hingeSide||gate.userData.wicketHinge||'left';
+   const openAngle=Number.isFinite(leaf.userData.openRotation)?leaf.userData.openRotation:getSwingOpenRotation(leafHingeSide,gate.userData.gateOpening||'inward');
    if(!Array.isArray(leaf.userData.closedRotationEuler))leaf.userData.closedRotationEuler=leaf.rotation.toArray();
    if(!Array.isArray(leaf.userData.openRotationEuler)){const e=new THREE.Euler(0,openAngle,0);leaf.userData.openRotationEuler=[e.x,e.y,e.z,e.order];}
    const target=opening?leaf.userData.openRotationEuler:leaf.userData.closedRotationEuler;
