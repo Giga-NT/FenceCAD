@@ -310,7 +310,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <h3>Свойства элемента</h3>
 
 <div id="selection" class="empty">Выбери элемент в сцене.</div>
-<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
+<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
 
 <div id="props" style="display:none">
 
@@ -1936,11 +1936,14 @@ function getSelectedFencePiece(object=selected){
  return null;
 }
 function refreshSelectionTools(){
- const tools=document.querySelector('#selectionTools'),status=document.querySelector('#selectionStatus'),lock=document.querySelector('#lockElement'),move=document.querySelector('#moveMode'),applyAll=document.querySelector('#applyDecorToAll');
+ const tools=document.querySelector('#selectionTools'),status=document.querySelector('#selectionStatus'),lock=document.querySelector('#lockElement'),move=document.querySelector('#moveMode'),applyAll=document.querySelector('#applyDecorToAll'),gateButton=document.querySelector('#toggleSelectedGate'),gateStatus=document.querySelector('#gateActionStatus');
  if(!selected){tools.style.display='none';return;}
  tools.style.display='block';
  const owningPiece=getSelectedFencePiece();
  if(applyAll)applyAll.style.display=owningPiece?.userData.productType==='section'?'block':'none';
+ const isWicket=owningPiece?.userData.productType==='wicket';
+ if(gateButton){gateButton.style.display=isWicket?'block':'none';gateButton.textContent=owningPiece?.userData.gateIsOpen?'Закрыть калитку':'Открыть калитку';}
+ if(gateStatus)gateStatus.style.display=isWicket?'block':'none';
  const locked=!!selected.userData.locked;
  status.textContent=(locked?'ЗАКРЕПЛЕНО · ':'ВЫБРАНО · ')+selected.name;status.classList.toggle('locked',locked);
  lock.textContent=locked?'Открепить':'Закрепить';lock.classList.toggle('locked',locked);
@@ -2085,6 +2088,11 @@ function applySelectedDecorationsToAll(){
  document.querySelector('#lineBuilderResult').textContent='Декор скопирован ещё на '+count+' секций. Ворота и калитки не изменены.';
 }
 document.querySelector('#applyDecorToAll').addEventListener('click',applySelectedDecorationsToAll);
+document.querySelector('#toggleSelectedGate').addEventListener('click',()=>{
+ const gate=getSelectedFencePiece();
+ if(!gate||gate.userData.productType!=='wicket')return;
+ toggleGate(gate);
+});
 
 function cloneIndependent(source){
  const copy=source.clone(true);
@@ -2196,7 +2204,12 @@ function toggleGate(gate){
   if(!leaves.length)gate.children.forEach(child=>{
    if(child.name?.startsWith('Створка '))leaves.push(child);
   });
-  if(!leaves.length)return;
+  if(!leaves.length){
+   const status=document.querySelector('#gateActionStatus');
+   if(status)status.textContent='Ошибка: у калитки не найдена поворотная створка. Пересоздай линию забора.';
+   console.error('FenceCAD: wicket has no leaf pivot',gate);
+   return;
+  }
   leaves.forEach(leaf=>{
    const hingeLeft=(leaf.userData.hingeSide||gate.userData.wicketHinge||'left')==='left';
    const openAngle=Number.isFinite(leaf.userData.openRotation)
@@ -2207,6 +2220,10 @@ function toggleGate(gate){
   });
   gate.updateMatrixWorld(true);
   gate.userData.gateIsOpen=opening;
+  const button=document.querySelector('#toggleSelectedGate');
+  if(button&&getSelectedFencePiece()===gate)button.textContent=opening?'Закрыть калитку':'Открыть калитку';
+  const status=document.querySelector('#gateActionStatus');
+  if(status)status.textContent=opening?'Калитка открыта.':'Калитка закрыта.';
   return;
  }
  const line=gate.parent;
