@@ -1284,7 +1284,7 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
     replacement.scale.set(1,1,1);
     pivot.userData.hingeAxis=hingeAxis;
     const hingeSign=pivot.userData.hingeSide==='left'?-1:1;
-    const openingSign=preservedType==='wicket'?hingeSign:((oldUserData.gateOpening||'inward')==='inward'?1:-1)*(pivot.userData.hingeSide==='left'?1:-1);
+    const openingSign=preservedType==='wicket'?hingeSign:((oldUserData.gateOpening||'inward')==='inward'?(pivot.userData.hingeSide==='left'?-1:1):(pivot.userData.hingeSide==='left'?1:-1));
     pivot.userData.openRotation=openingSign*THREE.MathUtils.degToRad(82);
     pivot.userData.closedRotation=0;
     pivot.userData.leafContent=content;
@@ -2148,7 +2148,7 @@ function buildFenceLine(){
       // Для ворот сохраняем прежнее управление направлением "внутрь/наружу".
       pivot.userData.openRotation=isWicket
        ?(hingeLeft?-1:1)*THREE.MathUtils.degToRad(82)
-       :(itemOpening==='inward'?1:-1)*(hingeLeft?1:-1)*THREE.MathUtils.degToRad(82);
+       :(itemOpening==='inward'?(hingeLeft?-1:1):(hingeLeft?1:-1))*THREE.MathUtils.degToRad(82);
       piece.add(pivot);
      }
      disposeObject(leafSource);
@@ -2763,33 +2763,33 @@ function setSelectedWicketHingeSide(side){
  const pivots=[];
  gate.traverse(child=>{if(child.userData?.isGateLeafPivot)pivots.push(child);});
  if(!pivots.length)return;
- gate.userData.wicketHinge=side;
  const width=Number(gate.userData.gateWidth)||Number(gate.userData.nominalWidth)||0;
- pivots.forEach(pivot=>{
-  // Створка — непосредственный дочерний объект pivot. Не ищем её по
-  // имени: у процедурных моделей и GLB имена отличаются.
-  const content=pivot.userData.leafContent||pivot.children.find(child=>child!==undefined);
+ // Для одинарной калитки переносим весь узел петли вместе с полотном.
+ // Не пересчитываем bounding box: он зависит от поворота/масштаба GLB
+ // и ранее сбрасывал локальное смещение полотна.
+ if(pivots.length===1){
+  const pivot=pivots[0];
+  const content=pivot.userData.leafContent||pivot.children[0];
   if(!content)return;
   const axis=pivot.userData.hingeAxis||'x';
-  const bounds=getLocalObjectBounds(content);
-  const min=bounds.min.clone().multiply(content.scale);
-  const max=bounds.max.clone().multiply(content.scale);
-  const coord=side==='left'?(axis==='x'?min.x:min.z):(axis==='x'?max.x:max.z);
-  const halfWidth=width/2;
-  pivot.position.set(0,0,0);
-  if(axis==='x')pivot.position.x=side==='left'?-halfWidth:halfWidth;
-  else pivot.position.z=side==='left'?-halfWidth:halfWidth;
-  content.position.set(0,0,0);
-  if(axis==='x')content.position.x=-coord;else content.position.z=-coord;
+  if(axis==='x'){
+   pivot.position.x=side==='left'?-width/2:width/2;
+   content.position.x=side==='left'?width/2:-width/2;
+  }else{
+   pivot.position.z=side==='left'?-width/2:width/2;
+   content.position.z=side==='left'?width/2:-width/2;
+  }
   pivot.userData.hingeSide=side;
   pivot.userData.openRotation=(side==='left'?-1:1)*THREE.MathUtils.degToRad(82);
   pivot.userData.closedRotation=0;
+  pivot.userData.closedRotationEuler=null;
+  pivot.userData.openRotationEuler=null;
   pivot.rotation.set(0,0,0);
- });
- // Переставляем неподвижную опору к выбранной стороне петель.
- gate.children.filter(child=>child.name==='Неподвижный столб петель калитки').forEach(post=>{
-  post.position.x=side==='left'?-width/2:width/2;
- });
+  gate.children.filter(child=>child.name==='Неподвижный столб петель калитки').forEach(post=>{
+   post.position.x=side==='left'?-width/2:width/2;
+  });
+ }
+ gate.userData.wicketHinge=side;
  gate.userData.gateIsOpen=false;
  gate.userData.gateState='closed';
  gate.updateMatrixWorld(true);
