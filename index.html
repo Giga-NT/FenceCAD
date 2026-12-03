@@ -1584,7 +1584,7 @@ function makeFrame(){
   railH,railD,metal,railShape);
 
  // Фурнитура калитки: две петли слева и защёлка с ручкой справа
- if(currentType==='gate'){
+ if(currentType==='gate'||currentType==='wicket'){
   const mechanism=document.querySelector('#lineGateMechanism')?.value||'swing';
   const opening=document.querySelector('#lineGateOpening')?.value||'inward';
   frame.userData.gateMechanism=mechanism;
@@ -1594,13 +1594,14 @@ function makeFrame(){
    // Направляющая и роликовые опоры визуально отличают откатный механизм.
    const track=new THREE.Mesh(new THREE.BoxGeometry(w+postW*1.5,24,postD*.8),hingeMat.clone());
    track.name='Направляющая откатных ворот';
-   track.position.set(0,18,postD/2+24);
+   const sideSign=(document.querySelector('#lineSlidingSide')?.value||'inside')==='inside'?1:-1;
+   track.position.set(0,18,sideSign*(postD/2+24));
    track.castShadow=true;frame.add(track);
    [-w*.32,w*.32].forEach(x=>{
     const wheel=new THREE.Mesh(new THREE.CylinderGeometry(34,34,22,24),hingeMat.clone());
     wheel.name='Ролик откатных ворот';
     wheel.rotation.z=Math.PI/2;
-    wheel.position.set(x,railH+18,postD/2+24);
+    wheel.position.set(x,railH+18,sideSign*(postD/2+24));
     wheel.castShadow=true;frame.add(wheel);
    });
   }
@@ -2166,7 +2167,7 @@ function hitScene(event){
  return piece||null;
 }
 function toggleGate(gate){
- if(!gate?.userData?.isFencePiece||gate.userData.productType!=='gate')return;
+ if(!gate?.userData?.isFencePiece||!['gate','wicket'].includes(gate.userData.productType))return;
  const line=gate.parent;
  if(!line?.userData?.isFenceLine)return;
  const opening=!gate.userData.gateIsOpen;
@@ -2189,9 +2190,12 @@ function toggleGate(gate){
    }
    return space;
   };
-  const before=clearanceFor(-1),after=clearanceFor(1);
-  const direction=before>=after?-1:1;
-  const clearance=Math.max(before,after);
+  // Откат всегда направлен от калитки; если калитки нет — выбираем сторону с большим свободным участком.
+  const wicketIndex=line.children.findIndex(part=>part.userData.isFencePiece&&part.userData.productType==='wicket');
+  let direction;
+  if(wicketIndex>=0)direction=wicketIndex>index?-1:1;
+  else direction=clearanceFor(-1)>=clearanceFor(1)?-1:1;
+  const clearance=clearanceFor(direction);
   const travel=Math.min(width,clearance);
   if(!gate.userData.slideWarning){
    const warning=new THREE.Mesh(
@@ -2207,10 +2211,8 @@ function toggleGate(gate){
   gate.position.copy(gate.userData.gateBasePosition);
   if(opening){
    const heading=gate.rotation.y||0;
-   const alongFence=new THREE.Vector3(-Math.cos(heading),0,Math.sin(heading));
-   gate.position.addScaledVector(alongFence,travel);
-   const sideSign=gate.userData.slidingSide==='outside'?-1:1;
-   gate.position.z+=sideSign*clearance*0; // сторона отката задаётся смещением механизма ниже
+   const alongFence=new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
+   gate.position.addScaledVector(alongFence,direction*travel);
   }
   gate.userData.slideWarning.visible=opening&&travel<width;
   gate.userData.gateIsOpen=opening;
