@@ -1266,6 +1266,8 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    replacement.name=replacement.name||'Секция из библиотеки';
    Object.assign(replacement.userData,oldUserData,replacementData);
    const preservedType=['section','gate','wicket'].includes(oldUserData.productType)?oldUserData.productType:'section';
+   let savedWicketHinge=oldUserData.wicketHinge||oldUserData.hingeSide||null;
+   target.traverse(child=>{if(!savedWicketHinge&&child.userData?.isGateLeafPivot)savedWicketHinge=child.userData.hingeSide||null;});
    replacement.userData.isFencePiece=true;replacement.userData.productType=preservedType;
    replacement.userData.isFenceLineItem=true;replacement.userData.isDecoration=false;
    replacement.userData.isLibraryReplacement=true;replacement.userData.sourcePath=replacementData.sourcePath||'';
@@ -1286,14 +1288,13 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
      }
     });
     replacement.scale.set(1,1,1);
-    const inward=(oldUserData.gateOpening||'inward')==='inward';
-    replacement.traverse(child=>{if(child.userData?.isGateLeafPivot){const left=child.userData.hingeSide==='left';child.userData.openRotation=(inward?(left?-1:1):(left?1:-1))*THREE.MathUtils.degToRad(82);child.userData.closedRotation=0;}});
+    replacement.traverse(child=>{if(child.userData?.isGateLeafPivot){child.userData.openRotation=swingOpeningAngle(oldUserData.gateOpening||'inward',child.userData.hingeSide);child.userData.closedRotation=0;}});
     replacement.userData.gateLeafCount=2;replacement.userData.gateIsOpen=false;
    }else if((preservedType==='gate'||preservedType==='wicket')&&oldUserData.gateMechanism!=='sliding'){
     const pivot=new THREE.Group();
     pivot.name='Створка 1 · библиотечная модель';
     pivot.userData.isGateLeafPivot=true;
-    pivot.userData.hingeSide=preservedType==='wicket'?(oldUserData.wicketHinge||'left'):(oldUserData.hingeSide||'left');
+    pivot.userData.hingeSide=preservedType==='wicket'?(savedWicketHinge||'left'):(oldUserData.hingeSide||'left');
     // Вращаем вокруг боковой кромки в уже ориентированных координатах.
     // Масштаб переносим с внешней группы на полотно: иначе неравномерный
     // scale родителя и поворот дочернего pivot визуально деформируют створку.
@@ -1318,10 +1319,8 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
     pivot.add(content);
     replacement.scale.set(1,1,1);
     pivot.userData.hingeAxis=hingeAxis;
-    const hingeSign=pivot.userData.hingeSide==='left'?-1:1;
     const savedOpening=oldUserData.gateOpening||'inward';
-     const openingSign=savedOpening==='inward'?(pivot.userData.hingeSide==='left'?-1:1):(pivot.userData.hingeSide==='left'?1:-1);
-    pivot.userData.openRotation=openingSign*THREE.MathUtils.degToRad(82);
+    pivot.userData.openRotation=swingOpeningAngle(savedOpening,pivot.userData.hingeSide);
     pivot.userData.closedRotation=0;
     pivot.userData.leafContent=content;
     replacement.add(pivot);
@@ -2200,7 +2199,7 @@ function buildFenceLine(){
       // Калитка открывается на сторону установки петель (+Z):
       // при левых петлях вращение отрицательное, при правых — положительное.
       // Для ворот сохраняем прежнее управление направлением "внутрь/наружу".
-      pivot.userData.openRotation=(itemOpening==='inward'?(hingeLeft?-1:1):(hingeLeft?1:-1))*THREE.MathUtils.degToRad(82);
+      pivot.userData.openRotation=swingOpeningAngle(itemOpening,hingeSide);
       piece.add(pivot);
      }
      disposeObject(leafSource);
@@ -2833,7 +2832,7 @@ function setSelectedWicketHingeSide(side){
   }
   pivot.userData.hingeSide=side;
   const inward=(gate.userData.gateOpening||'inward')==='inward';
-   pivot.userData.openRotation=(inward?(side==='left'?-1:1):(side==='left'?1:-1))*THREE.MathUtils.degToRad(82);
+   pivot.userData.openRotation=swingOpeningAngle(gate.userData.gateOpening||'inward',side);
   pivot.userData.closedRotation=0;
   pivot.userData.closedRotationEuler=null;
   pivot.userData.openRotationEuler=null;
@@ -2991,6 +2990,13 @@ function hitScene(event){
  if(part)return part;
  return piece||null;
 }
+// Угол открытия относительно стороны улицы (+Z): внутрь участка — по -Z.
+function swingOpeningAngle(opening,hingeSide){
+ const left=hingeSide==='left';
+ const inward=opening==='inward';
+ const sign=inward?(left?1:-1):(left?-1:1);
+ return sign*THREE.MathUtils.degToRad(82);
+}
 function toggleGate(gate){
  if(!gate?.userData?.isFencePiece||!['gate','wicket'].includes(gate.userData.productType))return;
  // Сверяем сохранённый флаг с фактическим положением створок. Это защищает
@@ -3015,7 +3021,7 @@ function toggleGate(gate){
   }
   leaves.forEach(leaf=>{
    const hingeLeft=(leaf.userData.hingeSide||gate.userData.wicketHinge||'left')==='left';
-   const openAngle=Number.isFinite(leaf.userData.openRotation)?leaf.userData.openRotation:(hingeLeft?-1:1)*THREE.MathUtils.degToRad(82);
+   const openAngle=Number.isFinite(leaf.userData.openRotation)?leaf.userData.openRotation:swingOpeningAngle(gate.userData.gateOpening||'inward',leaf.userData.hingeSide||gate.userData.wicketHinge||'left');
    if(!Array.isArray(leaf.userData.closedRotationEuler))leaf.userData.closedRotationEuler=leaf.rotation.toArray();
    if(!Array.isArray(leaf.userData.openRotationEuler)){const e=new THREE.Euler(0,openAngle,0);leaf.userData.openRotationEuler=[e.x,e.y,e.z,e.order];}
    const target=opening?leaf.userData.openRotationEuler:leaf.userData.closedRotationEuler;
