@@ -1951,7 +1951,7 @@ function makeFrame(){
  updateProperties();
 }
 
-const swingGateModelPaths={left:'./detail/%D0%9B%D0%B5%D0%B2%D0%B0%D1%8F%D0%A1%D1%82%D0%B2%D0%BE%D1%80%D0%BA%D0%B0.glb',right:'./detail/%D0%9F%D1%80%D0%B0%D0%B2%D0%B0%D1%8F%D0%A1%D1%82%D0%B2%D0%BE%D1%80%D0%BA%D00%B0.glb'};
+const swingGateModelPaths={left:'./detail/%D0%9B%D0%B5%D0%B2%D0%B0%D1%8F%D0%A1%D1%82%D0%B2%D0%BE%D1%80%D0%BA%D0%B0.glb',right:'./detail/%D0%9F%D1%80%D0%B0%D0%B2%D0%B0%D1%8F%D0%A1%D1%82%D0%B2%D0%BE%D1%80%D0%BA%D0%B0.glb'};
 const swingGateModelCache={};
 async function loadSwingGateModel(side){
  if(!swingGateModelCache[side]){
@@ -2090,16 +2090,18 @@ async function buildFenceLine(){
      }
      // cloneIndependent копирует мировое положение исходной детали. Внутри pivot створка
      // должна иметь только локальные координаты, иначе после поворота линии её уносит.
-     leafSource.position.set(0,0,0);
-     leafSource.rotation.set(0,0,0);
-     leafSource.scale.set(1,1,1);
-     // Вложенная геометрия створки не является отдельной калиткой.
-     // Иначе hitScene/getSelectedFencePiece находят её раньше внешней группы,
-     // а toggleGate не видит родительский поворотный шарнир.
-     leafSource.userData.isFencePiece=false;
-     delete leafSource.userData.productType;
-     piece.children.forEach(child=>disposeObject(child));
-     piece.clear();
+     if(leafSource){
+      leafSource.position.set(0,0,0);
+      leafSource.rotation.set(0,0,0);
+      leafSource.scale.set(1,1,1);
+      // Вложенная геометрия створки не является отдельной калиткой.
+      // Иначе hitScene/getSelectedFencePiece находят её раньше внешней группы,
+      // а toggleGate не видит родительский поворотный шарнир.
+      leafSource.userData.isFencePiece=false;
+      delete leafSource.userData.productType;
+      piece.children.forEach(child=>disposeObject(child));
+      piece.clear();
+     }
      const postMaterial=material(colors.dark||0x30363b);
      const supportWidth=Math.max(40,Number(document.querySelector('#postWidth').value)||80);
      const fixedPostXs=isWicket
