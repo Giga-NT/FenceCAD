@@ -2081,7 +2081,7 @@ async function buildFenceLine(){
      const leafCount=isWicket?wicketLeaves:(item.width<=2000?1:2);
      const leafWidth=item.width/leafCount;
      let leafSource=null;
-     if(!swingGateModels){
+     if(!swingGateModels||isWicket){
       if(leafCount===2){
        document.querySelector('#panelW').value=String(leafWidth);
        makeFrame();
