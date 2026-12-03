@@ -1265,7 +1265,9 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
     pivot.add(content);
     replacement.scale.set(1,1,1);
     pivot.userData.hingeAxis=hingeAxis;
-    pivot.userData.openRotation=(pivot.userData.hingeSide==='left'?-1:1)*THREE.MathUtils.degToRad(82);
+    const hingeSign=pivot.userData.hingeSide==='left'?-1:1;
+    const openingSign=preservedType==='wicket'?hingeSign:((oldUserData.gateOpening||'inward')==='inward'?1:-1)*(pivot.userData.hingeSide==='left'?1:-1);
+    pivot.userData.openRotation=openingSign*THREE.MathUtils.degToRad(82);
     pivot.userData.closedRotation=0;
     pivot.userData.leafContent=content;
     replacement.add(pivot);
@@ -2847,7 +2849,17 @@ function hitScene(event){
 }
 function toggleGate(gate){
  if(!gate?.userData?.isFencePiece||!['gate','wicket'].includes(gate.userData.productType))return;
- const opening=!gate.userData.gateIsOpen;
+ // Сверяем сохранённый флаг с фактическим положением створок. Это защищает
+ // от повторного открытия, если UI/история восстановили объект отдельно от флага.
+ let actuallyOpen=!!gate.userData.gateIsOpen;
+ if(gate.userData.gateMechanism==='swing'){
+  const pivots=[];gate.traverse(child=>{if(child.userData?.isGateLeafPivot)pivots.push(child);});
+  if(pivots.length)actuallyOpen=pivots.every(p=>Math.abs(p.rotation.y-(Number(p.userData.openRotation)||0))<0.02);
+ }else if(gate.userData.gateMechanism==='sliding'&&gate.userData.gateBasePosition){
+  actuallyOpen=gate.position.distanceTo(gate.userData.gateBasePosition)>1;
+ }
+ gate.userData.gateIsOpen=actuallyOpen;
+ const opening=!actuallyOpen;
  const width=Number(gate.userData.gateWidth)||0;
  if(gate.userData.gateMechanism==='swing'){
   const leaves=[];
@@ -2869,7 +2881,9 @@ function toggleGate(gate){
    const openAngle=Number.isFinite(leaf.userData.openRotation)
     ?leaf.userData.openRotation
     :(hingeLeft?-1:1)*THREE.MathUtils.degToRad(82);
+   // Устанавливаем абсолютное целевое положение, не накапливая угол.
    leaf.rotation.set(0,opening?openAngle:0,0);
+   leaf.userData.isOpen=opening;
    leaf.updateMatrix();
   });
   gate.updateMatrixWorld(true);
@@ -2912,6 +2926,8 @@ function toggleGate(gate){
    gate.add(warning);
    gate.userData.slideWarning=warning;
   }
+  // Всегда начинаем от неизменяемой базовой позиции, чтобы повторное
+  // переключение/выбор не накапливало смещение откатных ворот.
   gate.position.copy(gate.userData.gateBasePosition);
   if(opening){
    const heading=gate.rotation.y||0;
