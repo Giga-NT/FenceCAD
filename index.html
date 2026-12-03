@@ -143,6 +143,13 @@ aside{min-width:0;overscroll-behavior:contain}
 
 .simpleFoldBody #lineBuilderResult{margin-top:10px;padding:9px;background:#172129;border:1px solid #53616a;border-radius:7px;color:#e5c69f;font-size:11px;line-height:1.45}
 #lineBuilderPanel .fieldGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#contourClosurePanel{margin-top:12px;border:1px solid #53616a;border-radius:8px;padding:9px;background:#18232b}
+#contourClosurePanel>summary{cursor:pointer;color:#f0d2aa;font-size:12px;font-weight:700;list-style:none;display:flex;align-items:center;gap:8px}
+#contourClosurePanel>summary::-webkit-details-marker{display:none}
+#contourClosurePanel>summary small{display:block;color:#9eabb3;font-size:10px;font-weight:400;margin-top:3px}
+#contourClosureResult{margin:9px 0;padding:10px;background:#111a20;border:1px solid #46545d;border-radius:6px;line-height:1.5}
+#applyContourClosure{width:100%;margin-top:8px;min-height:42px}
+#applyContourClosure:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:900px){#lineBuilderPanel .fieldGrid{gap:7px}#lineBuilderPanel input{min-height:44px}}
 /* Fence line: individually selectable sections and decoration propagation */
 #applyDecorToAll{width:100%;margin-top:8px;min-height:42px;background:#315c48;border-color:#5b9b78;font-size:12px;font-weight:700}
@@ -212,6 +219,19 @@ aside{min-width:0;overscroll-behavior:contain}
   </div>
   <button id="buildFenceLine" class="primary actionButton"><span>⌁</span> Собрать линию забора</button>
   <div id="lineBuilderResult" class="simpleHint">Порядок: секции до ворот, ворота, калитка, затем секции после них. Поворот после любого элемента по номеру; 0 — без поворота.</div>
+  <details class="simpleFold" id="contourClosurePanel">
+   <summary><span class="simpleIcon">⌑</span><span><b>Замкнуть контур забора</b><small>Рассчитать последнюю незаполненную сторону</small></span></summary>
+   <div class="simpleFoldBody">
+    <p class="simpleHint">Построй три стороны одной линией с поворотами. Программа измерит расстояние от конца забора до начальной точки и рассчитает недостающие секции.</p>
+    <div class="fieldGrid two">
+     <div><label for="closureSectionWidth">Стандартная ширина секции, мм</label><input id="closureSectionWidth" type="number" min="300" max="6000" step="50" value="2500"></div>
+     <div><label for="closureMode">Распределение остатка</label><select id="closureMode"><option value="short">Одна последняя секция короче</option><option value="equal">Все секции одинаковые (не шире стандарта)</option><option value="spread">Распределить разницу по всем секциям</option></select></div>
+    </div>
+    <button id="previewContourClosure" type="button" class="actionButton">Рассчитать недостающую сторону</button>
+    <div id="contourClosureResult" class="simpleHint">Сначала построй открытую линию забора, затем нажми «Рассчитать».</div>
+    <button id="applyContourClosure" type="button" class="primary actionButton" disabled>Добавить секции и замкнуть контур</button>
+   </div>
+  </details>
   <p class="simpleHint">Ширина ворот или калитки 0 мм отключает этот элемент. Положительный и отрицательный углы задают разные стороны поворота.</p>
  </div>
 </details>
@@ -1852,6 +1872,18 @@ function buildFenceLine(){
 }
 document.querySelector('#buildFenceLine').addEventListener('click',buildFenceLine);
 
+function getFenceLineEnd(line){
+ if(!line?.userData?.isFenceLine)return null;
+ let cursor=new THREE.Vector3(0,0,0),heading=0;
+ const pieces=line.children.filter(piece=>piece.userData?.isFencePiece);
+ pieces.forEach(piece=>{
+  const width=Math.max(1,Number(piece.userData.nominalWidth)||Number(piece.userData.gateWidth)||2500);
+  const direction=new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
+  cursor.addScaledVector(direction,width);
+  heading+=Number(piece.userData.turnAfterAngle)||0;
+ });
+ return {point:cursor,heading,pieces};
+}
 function reflowFenceLine(line){
  if(!line?.userData?.isFenceLine)return;
  let cursor=new THREE.Vector3(0,0,0),heading=0;
@@ -1875,19 +1907,20 @@ function reflowFenceLine(line){
  if(selected&&getSelectedFencePiece()?.parent===line){updateProperties();updateSelectionHelper();}
  document.querySelector('#lineBuilderResult').textContent='Линия обновлена: '+line.children.length+' элементов · длина по секциям '+Math.round(cursor.length)+' мм.';
 }
-function makeLineSection(width){
+function makeLineSection(width,heightOverride){
  const previousType=productType,previousWidth=document.querySelector('#panelW').value,previousHeight=document.querySelector('#panelH').value;
  let piece=null;
  try{
   productType='section';
   document.querySelector('#panelW').value=String(width);
+  if(Number.isFinite(Number(heightOverride))&&Number(heightOverride)>0)document.querySelector('#panelH').value=String(heightOverride);
   makeFrame();
   piece=cloneIndependent(frame);
   piece.name='Секция '+(root.children.find(x=>x.userData.isFenceLine)?.children.length+1||1);
   piece.userData.isFencePiece=true;
   piece.userData.productType='section';
   piece.userData.nominalWidth=width;
-  piece.userData.nominalHeight=Number(previousHeight)||1500;
+  piece.userData.nominalHeight=Number(heightOverride)||Number(previousHeight)||1500;
   piece.userData.isFenceLineItem=true;
  }finally{
   if(frame){root.remove(frame);disposeObject(frame);frame=null;}
@@ -1905,6 +1938,95 @@ function insertLineItem(line,piece,index){
  children.forEach(child=>line.add(child));
  reflowFenceLine(line);
 }
+function clearContourClosure(line){
+ if(!line?.userData?.isFenceLine)return;
+ const closurePieces=line.children.filter(piece=>piece.userData?.isContourClosure);
+ closurePieces.forEach(piece=>{line.remove(piece);disposeObject(piece);});
+ const anchor=line.userData.contourClosureAnchor;
+ if(anchor&&anchor.parent===line)anchor.userData.turnAfterAngle=Number(line.userData.contourClosureOriginalTurn)||0;
+ delete line.userData.contourClosureAnchor;
+ delete line.userData.contourClosureOriginalTurn;
+ reflowFenceLine(line);
+}
+function getContourClosurePlan(line){
+ const end=getFenceLineEnd(line);
+ if(!end||!end.pieces.length)return {error:'Сначала создай хотя бы одну сторону забора.'};
+ const distance=end.point.length();
+ if(distance<300)return {error:'Конец забора уже находится рядом с начальной точкой. Проверь длины и повороты.'};
+ const standard=Math.max(300,Math.min(6000,Number(document.querySelector('#closureSectionWidth').value)||2500));
+ const mode=document.querySelector('#closureMode').value;
+ let widths=[];
+ if(mode==='short'){
+  const full=Math.floor(distance/standard);
+  const remainder=distance-full*standard;
+  widths=Array(full).fill(standard);
+  if(remainder>1)widths.push(remainder);
+  if(!widths.length)widths=[distance];
+ }else if(mode==='equal'){
+  const count=Math.max(1,Math.ceil(distance/standard));
+  widths=Array(count).fill(distance/count);
+ }else{
+  const count=Math.max(1,Math.floor(distance/standard));
+  widths=Array(count).fill(distance/count);
+ }
+ if(widths.some(width=>width<300-0.01||width>6000+0.01)){
+  return {error:'Получается секция меньше 300 мм или больше 6000 мм. Измени стандартную ширину или выбери другой способ распределения.'};
+ }
+ const dx=-end.point.x,dz=-end.point.z;
+ const targetHeading=Math.atan2(-dz,dx);
+ const turn=THREE.MathUtils.euclideanModulo(targetHeading-end.heading+Math.PI,Math.PI*2)-Math.PI;
+ return {distance,standard,mode,widths,turn,point:end.point.clone(),anchor:end.pieces[end.pieces.length-1]};
+}
+function updateContourClosurePreview(){
+ const line=root.children.find(child=>child.userData?.isFenceLine);
+ const result=document.querySelector('#contourClosureResult');
+ const apply=document.querySelector('#applyContourClosure');
+ if(!line){result.textContent='Сначала создай открытую линию забора.';apply.disabled=true;return;}
+ const plan=getContourClosurePlan(line);
+ if(plan.error){result.textContent=plan.error;apply.disabled=true;return;}
+ const total=plan.widths.reduce((sum,width)=>sum+width,0);
+ const parts=plan.widths.map(width=>Math.round(width)).join(' + ');
+ const modeLabel=plan.mode==='short'?'одна последняя секция под остаток':plan.mode==='equal'?'одинаковая ширина без превышения стандарта':'разница распределена равномерно';
+ result.textContent='До начальной точки: '+Math.round(plan.distance)+' мм. '+plan.widths.length+' секц. · '+parts+' мм. Итого: '+Math.round(total)+' мм. Режим: '+modeLabel+'.';
+ apply.disabled=false;
+ return plan;
+}
+document.querySelector('#previewContourClosure').addEventListener('click',updateContourClosurePreview);
+document.querySelector('#closureSectionWidth').addEventListener('input',()=>{document.querySelector('#applyContourClosure').disabled=true;});
+document.querySelector('#closureMode').addEventListener('change',()=>{document.querySelector('#applyContourClosure').disabled=true;});
+document.querySelector('#applyContourClosure').addEventListener('click',()=>{
+ const line=root.children.find(child=>child.userData?.isFenceLine);
+ if(!line)return;
+ clearContourClosure(line);
+ const plan=getContourClosurePlan(line);
+ if(plan.error){document.querySelector('#contourClosureResult').textContent=plan.error;document.querySelector('#applyContourClosure').disabled=true;return;}
+ const anchor=plan.anchor;
+ const height=Number(anchor.userData.nominalHeight)||Number(document.querySelector('#lineHeight').value)||1500;
+ const originalTurn=Number(anchor.userData.turnAfterAngle)||0;
+ anchor.userData.turnAfterAngle=plan.turn;
+ line.userData.contourClosureAnchor=anchor;
+ line.userData.contourClosureOriginalTurn=originalTurn;
+ plan.widths.forEach((width,index)=>{
+  const piece=makeLineSection(width,height);
+  piece.name='Замыкающая секция '+(index+1);
+  piece.userData.isContourClosure=true;
+  piece.userData.turnAfterAngle=0;
+  line.add(piece);
+ });
+ reflowFenceLine(line);
+ const end=getFenceLineEnd(line);
+ const residual=end?.point.length()||0;
+ if(residual>1){
+  clearContourClosure(line);
+  document.querySelector('#contourClosureResult').textContent='Не удалось точно замкнуть контур: остаток '+Math.round(residual)+' мм. Проверь повороты.';
+  document.querySelector('#applyContourClosure').disabled=true;
+  return;
+ }
+ document.querySelector('#contourClosureResult').textContent='Контур замкнут. Добавлено '+plan.widths.length+' секций, общая длина '+Math.round(plan.distance)+' мм. Остаток: 0 мм.';
+ document.querySelector('#applyContourClosure').disabled=true;
+ fitSceneWhenReady();
+});
+
 document.querySelector('#insertSectionAfter').addEventListener('click',()=>{
  const source=getSelectedFencePiece(),line=source?.parent;
  if(!source||!line?.userData?.isFenceLine)return;
