@@ -1048,6 +1048,7 @@ function loadImportedModel(asset){
   root.add(wrapper);
   selectObject(wrapper);
   updateProperties();
+  fitSceneWhenReady();
   if(button){button.disabled=false;button.querySelector('small').textContent='Добавлено в сцену · '+(isGLB?'GLB':'FBX');}
  };
  const onError=error=>{
@@ -1126,7 +1127,7 @@ async function loadUserModelFile(file){
   root.add(wrapper);
   selectObject(wrapper);
   updateProperties();
-  fitScene();
+  fitSceneWhenReady();
   const sizeLabel=dimensions.toArray().map(v=>Math.round(v).toLocaleString('ru-RU')).join(' × ');
   alert('Модель загружена в миллиметрах. Реальный размер: '+sizeLabel+' мм. Меши и их структура сохранены.');
  }catch(error){
@@ -1185,7 +1186,7 @@ document.querySelector('#importUnits').addEventListener('change',()=>{
   wrapper.updateMatrixWorld(true);
   wrapper.userData.sourceDimensionsMm=new THREE.Box3().setFromObject(wrapper).getSize(new THREE.Vector3()).toArray();
  });
- updateProperties();updateSelectionHelper();fitScene();
+ updateProperties();updateSelectionHelper();fitSceneWhenReady();
 });
 
 function createObject(type){
@@ -1944,26 +1945,40 @@ document.querySelector('#moveMode').addEventListener('click',()=>{if(!selected||
 // ==========================================
 
 function fitScene(){
+ root.updateMatrixWorld(true);
  const box=new THREE.Box3().setFromObject(root);
+ if(box.isEmpty())return false;
 
- if(box.isEmpty())return;
-
- const center=box.getCenter(new THREE.Vector3());
- const size=box.getSize(new THREE.Vector3());
+ const sphere=box.getBoundingSphere(new THREE.Sphere());
+ const center=sphere.center;
+ const radius=Math.max(sphere.radius,1);
+ const width=Math.max(1,viewport.clientWidth);
+ const height=Math.max(1,viewport.clientHeight);
+ const aspect=width/height;
+ const verticalFov=THREE.MathUtils.degToRad(camera.fov);
+ const horizontalFov=2*Math.atan(Math.tan(verticalFov/2)*aspect);
+ const limitingHalfFov=Math.max(.01,Math.min(verticalFov,horizontalFov)/2);
+ // Рассчитываем расстояние по ограничивающему углу обзора, чтобы весь объект
+ // гарантированно помещался и по ширине, и по высоте с запасом.
+ const distance=(radius/Math.sin(limitingHalfFov))*1.22;
+ const direction=new THREE.Vector3(.8,.65,1).normalize();
 
  controls.target.copy(center);
-
- const maxDim=Math.max(size.x,size.y,size.z,500);
- const distance=maxDim*2.1;
-
- camera.position.set(
-  center.x+distance*.8,
-  center.y+distance*.65,
-  center.z+distance
- );
-
+ camera.position.copy(center).addScaledVector(direction,distance);
+ camera.near=Math.max(.01,distance-radius*2.5);
+ camera.far=Math.max(20000,distance+radius*4);
  camera.lookAt(center);
+ camera.updateProjectionMatrix();
  controls.update();
+ return true;
+}
+
+function fitSceneWhenReady(){
+ requestAnimationFrame(()=>{
+  resize();
+  fitScene();
+  controls.update();
+ });
 }
 
 document.querySelector('#fit').addEventListener(
