@@ -242,7 +242,8 @@ aside{min-width:0;overscroll-behavior:contain}
    <div><label for="lineGateMechanism">Тип ворот</label><select id="lineGateMechanism"><option value="swing">Распашные</option><option value="sliding">Откатные</option></select></div>
    <div><label for="lineGateLeaves">Исполнение распашных ворот</label><select id="lineGateLeaves"><option value="double">Две створки (от центра)</option><option value="single">Одна створка</option></select></div>
    <div><label for="lineGateOpening">Открывание распашных ворот</label><select id="lineGateOpening"><option value="inward">Во внутрь участка</option><option value="outward">Наружу участка</option></select></div>
-   <div><label for="lineWicketHinge">Петли калитки</label><select id="lineWicketHinge"><option value="left">Левое открывание (петли слева)</option><option value="right">Правое открывание (петли справа)</option></select></div>
+   <div><label for="lineWicketOpening">Открывание калитки</label><select id="lineWicketOpening"><option value="inward">Во внутрь участка</option><option value="outward">Наружу участка</option></select></div>
+    <div><label for="lineWicketHinge">Петли калитки (вид с улицы)</label><select id="lineWicketHinge"><option value="left">Слева</option><option value="right">Справа</option></select></div>
    <div><label for="lineSlidingSide">Откатные ворота: сторона забора</label><select id="lineSlidingSide"><option value="inside">Откат внутри участка</option><option value="outside">Откат снаружи участка</option></select></div>
   </div>
   <button id="buildFenceLine" class="primary actionButton"><span>⌁</span> Собрать линию забора</button>
@@ -1292,7 +1293,7 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
     const pivot=new THREE.Group();
     pivot.name='Створка 1 · библиотечная модель';
     pivot.userData.isGateLeafPivot=true;
-    pivot.userData.hingeSide=oldUserData.wicketHinge||'left';
+    pivot.userData.hingeSide=preservedType==='wicket'?(oldUserData.wicketHinge||'left'):(oldUserData.hingeSide||'left');
     // Вращаем вокруг боковой кромки в уже ориентированных координатах.
     // Масштаб переносим с внешней группы на полотно: иначе неравномерный
     // scale родителя и поворот дочернего pivot визуально деформируют створку.
@@ -1318,7 +1319,8 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
     replacement.scale.set(1,1,1);
     pivot.userData.hingeAxis=hingeAxis;
     const hingeSign=pivot.userData.hingeSide==='left'?-1:1;
-    const openingSign=preservedType==='wicket'?hingeSign:((oldUserData.gateOpening||'inward')==='inward'?(pivot.userData.hingeSide==='left'?-1:1):(pivot.userData.hingeSide==='left'?1:-1));
+    const savedOpening=oldUserData.gateOpening||'inward';
+     const openingSign=savedOpening==='inward'?(pivot.userData.hingeSide==='left'?-1:1):(pivot.userData.hingeSide==='left'?1:-1);
     pivot.userData.openRotation=openingSign*THREE.MathUtils.degToRad(82);
     pivot.userData.closedRotation=0;
     pivot.userData.leafContent=content;
@@ -1360,7 +1362,8 @@ function loadImportedModel(asset){
     const side=part.side,box=bounds[index],hinge=side==='left'?'left':'right';
     const pivot=new THREE.Group();pivot.name=(side==='left'?'Левая':'Правая')+' створка распашных ворот';
     pivot.userData.isGateLeafPivot=true;pivot.userData.hingeSide=hinge;pivot.userData.hingeAxis='x';
-    pivot.userData.closedRotation=0;pivot.userData.openRotation=(side==='left'?-1:1)*THREE.MathUtils.degToRad(82);
+    pivot.userData.closedRotation=0;const inward=(gate.userData.gateOpening||'inward')==='inward';
+   pivot.userData.openRotation=(inward?(side==='left'?-1:1):(side==='left'?1:-1))*THREE.MathUtils.degToRad(82);
     const center=box.getCenter(new THREE.Vector3()),content=new THREE.Group();
     content.name='Полотно '+(side==='left'?'левой':'правой')+' створки';
     part.object.position.x=side==='left'?-box.min.x:-box.max.x;
@@ -1953,7 +1956,7 @@ function makeFrame(){
  // Фурнитура калитки: две петли слева и защёлка с ручкой справа
  if(currentType==='gate'||currentType==='wicket'){
   const mechanism=document.querySelector('#lineGateMechanism')?.value||'swing';
-  const opening=document.querySelector('#lineGateOpening')?.value||'inward';
+  const opening=currentType==='wicket'?(document.querySelector('#lineWicketOpening')?.value||'inward'):(document.querySelector('#lineGateOpening')?.value||'inward');
   frame.userData.gateMechanism=mechanism;
   frame.userData.gateOpening=opening;
   const hingeMat=material(0x555d62);
@@ -2123,7 +2126,7 @@ function buildFenceLine(){
    if(item.type==='gate'||item.type==='wicket'){
     const isWicket=item.type==='wicket';
     const itemMechanism=isWicket?'swing':gateMechanism;
-    const itemOpening=isWicket?'outward':gateOpening;
+    const itemOpening=isWicket?document.querySelector('#lineWicketOpening').value:gateOpening;
     piece.userData.gateMechanism=itemMechanism;
     piece.userData.gateOpening=itemOpening;
     piece.userData.isWicket=isWicket;
@@ -2197,9 +2200,7 @@ function buildFenceLine(){
       // Калитка открывается на сторону установки петель (+Z):
       // при левых петлях вращение отрицательное, при правых — положительное.
       // Для ворот сохраняем прежнее управление направлением "внутрь/наружу".
-      pivot.userData.openRotation=isWicket
-       ?(hingeLeft?-1:1)*THREE.MathUtils.degToRad(82)
-       :(itemOpening==='inward'?(hingeLeft?-1:1):(hingeLeft?1:-1))*THREE.MathUtils.degToRad(82);
+      pivot.userData.openRotation=(itemOpening==='inward'?(hingeLeft?-1:1):(hingeLeft?1:-1))*THREE.MathUtils.degToRad(82);
       piece.add(pivot);
      }
      disposeObject(leafSource);
@@ -2831,7 +2832,8 @@ function setSelectedWicketHingeSide(side){
    content.position.z=side==='left'?width/2:-width/2;
   }
   pivot.userData.hingeSide=side;
-  pivot.userData.openRotation=(side==='left'?-1:1)*THREE.MathUtils.degToRad(82);
+  const inward=(gate.userData.gateOpening||'inward')==='inward';
+   pivot.userData.openRotation=(inward?(side==='left'?-1:1):(side==='left'?1:-1))*THREE.MathUtils.degToRad(82);
   pivot.userData.closedRotation=0;
   pivot.userData.closedRotationEuler=null;
   pivot.userData.openRotationEuler=null;
@@ -3262,7 +3264,7 @@ document.querySelector('#gridBtn').addEventListener(
 const projectSettingsIds=[
  'panelW','panelH','postWidth','postDepth','railHeight','railDepth','insertSectionWidth','insertTurnAngle','lineSectionAfter',
  'postShape','railShape','barShape','barSize','barSpacing','barCount',
- 'newSize','newThickness','newMaterial','importUnits','lineSectionCount','lineSectionWidth','lineGateWidth','lineWicketWidth','lineHeight','lineTurnAfter','lineTurnAngle','lineGateMechanism','lineGateOpening','lineWicketHinge','lineSlidingSide'
+ 'newSize','newThickness','newMaterial','importUnits','lineSectionCount','lineSectionWidth','lineGateWidth','lineWicketWidth','lineHeight','lineTurnAfter','lineTurnAngle','lineGateMechanism','lineGateOpening','lineWicketOpening','lineWicketHinge','lineSlidingSide'
 ];
 
 // ==========================================
