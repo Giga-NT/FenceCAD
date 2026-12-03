@@ -1726,26 +1726,42 @@ function buildFenceLine(){
    piece.rotation.y=heading;
    piece.userData.isFencePiece=true;
    piece.userData.productType=item.type;
-   piece.userData.sectionIndex=index+1;
+   piece.userData.sectionIndex=index+1;\n   piece.userData.lineItemIndex=index;
    if(item.type==='gate'){
     piece.userData.gateMechanism=gateMechanism;
     piece.userData.gateOpening=gateOpening;
     piece.name+=' · '+(gateMechanism==='sliding'?'откатные':'распашные')+(gateMechanism==='swing'?(gateOpening==='inward'?' · внутрь':' · наружу'):'');
+    piece.userData.gateWidth=item.width;
+    piece.userData.gateHeight=height;
+    piece.userData.gateBasePosition=piece.position.clone();
+    piece.userData.gateIsOpen=false;
     if(gateMechanism==='swing'){
-     // Створка поворачивается вокруг левого петлевого края, а не вокруг центра.
-     const leaf=new THREE.Group();
-     leaf.name='Створка распашных ворот';
-     while(piece.children.length)leaf.add(piece.children[0]);
-     leaf.position.x=item.width/2;
-     leaf.rotation.y=(gateOpening==='inward'?1:-1)*THREE.MathUtils.degToRad(75);
-     piece.add(leaf);
+     // До 2000 мм — одна створка, шире — две равные створки.
+     const leafCount=item.width<=2000?1:2;
+     const original=cloneIndependent(piece);
+     piece.clear();
+     const leafWidth=item.width/leafCount;
+     for(let leafIndex=0;leafIndex<leafCount;leafIndex++){
+      const pivot=new THREE.Group();
+      pivot.name='Створка '+(leafIndex+1)+' распашных ворот';
+      const leaf=cloneIndependent(original);
+      leaf.scale.x=1/leafCount;
+      leaf.position.x=leafIndex===0?leafWidth/2:-leafWidth/2;
+      pivot.position.x=leafIndex===0?-item.width/2:item.width/2;
+      pivot.add(leaf);
+      pivot.userData.closedRotation=0;
+      pivot.userData.openRotation=(gateOpening==='inward'?1:-1)*(leafIndex===0?1:-1)*THREE.MathUtils.degToRad(82);
+      piece.add(pivot);
+     }
+     disposeObject(original);
+     piece.userData.gateLeafCount=leafCount;
      piece.position.copy(cursor);
     }
    }else{
     sectionOrdinal++;
    }
    cursor.addScaledVector(direction,item.width);
-   totalBars+=Number(frame.userData.infillCount)||0;
+   totalBars+=Number(frame.userData.infillCount)||0;\n   piece.userData.nominalWidth=item.width;
    line.add(piece);
    if(item.type==='section'&&turnAfter>0&&sectionOrdinal===turnAfter)heading+=turnAngle;
   });
@@ -2110,6 +2126,65 @@ function hitScene(event){
  if(part)return part;
  return piece||null;
 }
+function toggleGate(gate){
+ if(!gate?.userData?.isFencePiece||gate.userData.productType!=='gate')return;
+ const line=gate.parent;
+ if(!line?.userData?.isFenceLine)return;
+ const opening=!gate.userData.gateIsOpen;
+ const width=Number(gate.userData.gateWidth)||0;
+ if(gate.userData.gateMechanism==='swing'){
+  gate.children.filter(child=>child.name.startsWith('Створка ')).forEach(leaf=>{
+   leaf.rotation.y=opening?leaf.userData.openRotation:leaf.userData.closedRotation;
+  });
+  gate.userData.gateIsOpen=opening;
+  return;
+ }
+ if(gate.userData.gateMechanism==='sliding'){
+  const index=line.children.indexOf(gate);
+  const clearanceFor=step=>{
+   let space=0;
+   for(let i=index+step;i>=0&&i<line.children.length;i+=step){
+    const part=line.children[i];
+    if(part.userData.productType!=='section')break;
+    space+=Number(part.userData.nominalWidth)||0;
+   }
+   return space;
+  };
+  const before=clearanceFor(-1),after=clearanceFor(1);
+  const direction=before>=after?-1:1;
+  const clearance=Math.max(before,after);
+  const travel=Math.min(width,clearance);
+  if(!gate.userData.slideWarning){
+   const warning=new THREE.Mesh(
+    new THREE.BoxGeometry(width,Number(gate.userData.gateHeight)||1500,24),
+    new THREE.MeshBasicMaterial({color:0xff2020,transparent:true,opacity:.28,depthWrite:false})
+   );
+   warning.name='Недостаточно места для полного отката';
+   warning.position.set(0,(Number(gate.userData.gateHeight)||1500)/2,45);
+   warning.visible=false;
+   gate.add(warning);
+   gate.userData.slideWarning=warning;
+  }
+  gate.position.copy(gate.userData.gateBasePosition);
+  if(opening)gate.position.x+=direction*travel;
+  gate.userData.slideWarning.visible=opening&&travel<width;
+  gate.userData.gateIsOpen=opening;
+  const result=document.querySelector('#lineBuilderResult');
+  if(opening&&travel<width){
+   result.textContent='ВНИМАНИЕ: для отката ворот '+width+' мм доступно только '+Math.round(travel)+' мм. Ворота открыты частично, красная подсветка показывает конфликт.';
+  }else if(opening){
+   result.textContent='Откатные ворота открыты полностью.';
+  }else{
+   result.textContent='Ворота закрыты.';
+  }
+ }
+}
+canvas.addEventListener('dblclick',event=>{
+ const hit=hitScene(event);
+ let gate=hit;
+ while(gate&&gate!==root&&!(gate.userData?.isFencePiece&&gate.userData.productType==='gate'))gate=gate.parent;
+ if(gate&&gate!==root){toggleGate(gate);event.preventDefault();}
+});
 const dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0),dragPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3();let dragging=false,dragPointerId=null;
 canvas.addEventListener('pointerdown',event=>{
  if(event.target!==canvas)return;const hit=hitScene(event);if(!hit){selectObject(null);return;}selectObject(hit);
