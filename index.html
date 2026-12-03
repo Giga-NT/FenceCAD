@@ -150,6 +150,18 @@ aside{min-width:0;overscroll-behavior:contain}
 #contourClosureResult{margin:9px 0;padding:10px;background:#111a20;border:1px solid #46545d;border-radius:6px;line-height:1.5}
 #applyContourClosure{width:100%;margin-top:8px;min-height:42px}
 #applyContourClosure:disabled{opacity:.45;cursor:not-allowed}
+.gateFloatTools{position:absolute;z-index:40;left:50%;top:50%;transform:translate(-50%,-100%);pointer-events:none}
+.gateFloatHandle{pointer-events:auto;width:34px;height:34px;border-radius:50%;padding:0;background:#c49a6a;color:#182028;border:2px solid #f1d3a9;font-size:17px;font-weight:800;box-shadow:0 2px 12px #0009}
+.gateFloatPanel{pointer-events:auto;position:absolute;top:40px;left:50%;transform:translateX(-50%);width:220px;padding:10px;background:#1a252d;border:1px solid #bd9569;border-radius:9px;box-shadow:0 6px 24px #000b;color:#edf0f2;font-size:11px}
+.gateFloatPanel[hidden]{display:none}
+.gateFloatPanel>b{display:block;margin-bottom:8px;color:#f0d2aa;font-size:12px}
+.gateFloatPanel label{display:block;margin:7px 0;color:#d7e0e5}
+.gateFloatPanel input{display:block;width:100%;margin-top:3px;min-height:32px}
+.gateFloatRow{display:flex;gap:6px}
+.gateFloatRow button{flex:1;min-height:34px;font-size:11px}
+.gateFloatPanel>.actionButton{width:100%;margin-top:5px}
+.gateFloatPanel small{display:block;margin-top:8px;color:#aab8c0;line-height:1.4}
+.infoTip{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;padding:0;border-radius:50%;border:1px solid #b9a17f;background:#29353d;color:#f0d2aa;font-size:11px;font-weight:800;cursor:help;vertical-align:middle}
 @media(max-width:900px){#lineBuilderPanel .fieldGrid{gap:7px}#lineBuilderPanel input{min-height:44px}}
 /* Fence line: individually selectable sections and decoration propagation */
 #applyDecorToAll{width:100%;margin-top:8px;min-height:42px;background:#315c48;border-color:#5b9b78;font-size:12px;font-weight:700}
@@ -331,7 +343,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <h3>Свойства элемента</h3>
 
 <div id="selection" class="empty">Выбери элемент в сцене.</div>
-<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div id="lineEditTools" class="selectionHelp" style="display:none"><b>Редактирование выбранного элемента линии</b><div id="lineSelectedHint" class="selectionHelp">Выбранный элемент</div><div class="row"><label style="flex:1">Ширина добавляемой секции, мм<input id="insertSectionWidth" type="number" min="300" max="6000" step="50" value="1250"></label><label style="flex:1">Поворот после элемента, °<input id="insertTurnAngle" type="number" min="-180" max="180" step="5" value="90"></label></div><div class="row"><button id="insertSectionAfter" class="actionButton">＋ Добавить секцию после неё</button><button id="addTurnAfter" class="actionButton">↪ Поворот после неё</button></div><div class="selectionHelp">Сначала щёлкни по нужной секции в 3D — она выделится целиком. Затем добавляй продолжение именно после неё. Ворота и калитку можно вставить перетаскиванием на секцию.</div></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
+<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div id="gateFloatTools" class="gateFloatTools" style="display:none"><button id="gateFloatHandle" type="button" class="gateFloatHandle" title="Открыть инструменты ворот или калитки">⚙</button><div id="gateFloatPanel" class="gateFloatPanel" hidden><b id="gateFloatTitle">Инструменты</b><div class="gateFloatRow"><button id="gateFloatToggle" type="button">Открыть</button><button id="gateFloatMove" type="button">Переместить</button></div><label>Ширина, мм <button class="infoTip" type="button" title="Общая ширина проёма между крайними опорами.">i</button><input id="gateFloatWidth" type="number" min="300" max="6000" step="10"></label><label>Высота, мм <button class="infoTip" type="button" title="Высота конструкции от уровня земли до верхней точки.">i</button><input id="gateFloatHeight" type="number" min="300" max="4000" step="10"></label><label>Глубина, мм <button class="infoTip" type="button" title="Толщина конструкции по глубине.">i</button><input id="gateFloatDepth" type="number" min="20" max="1000" step="10"></label><button id="gateFloatApply" type="button" class="actionButton">Применить размеры</button><small><button class="infoTip" type="button" title="Включает режим перемещения: выделенный объект можно перетащить мышью в 3D-сцене.">i</button> Перемещение выполняется перетаскиванием в режиме перемещения.</small></div></div><div id="lineEditTools" class="selectionHelp" style="display:none"><b>Редактирование выбранного элемента линии</b><div id="lineSelectedHint" class="selectionHelp">Выбранный элемент</div><div class="row"><label style="flex:1">Ширина добавляемой секции, мм<input id="insertSectionWidth" type="number" min="300" max="6000" step="50" value="1250"></label><label style="flex:1">Поворот после элемента, °<input id="insertTurnAngle" type="number" min="-180" max="180" step="5" value="90"></label></div><div class="row"><button id="insertSectionAfter" class="actionButton">＋ Добавить секцию после неё</button><button id="addTurnAfter" class="actionButton">↪ Поворот после неё</button></div><div class="selectionHelp">Сначала щёлкни по нужной секции в 3D — она выделится целиком. Затем добавляй продолжение именно после неё. Ворота и калитку можно вставить перетаскиванием на секцию.</div></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
 
 <div id="props" style="display:none">
 
@@ -1896,7 +1908,6 @@ function reflowFenceLine(line){
   piece.userData.lineItemIndex=index;
   if(piece.userData.productType==='gate'||piece.userData.productType==='wicket'){
    piece.userData.gateBasePosition=piece.position.clone();
-   piece.userData.gateIsOpen=false;
    const warning=piece.userData.slideWarning;
    if(warning)warning.visible=false;
   }
@@ -2001,6 +2012,7 @@ document.querySelector('#applyContourClosure').addEventListener('click',()=>{
  clearContourClosure(line);
  const plan=getContourClosurePlan(line);
  if(plan.error){document.querySelector('#contourClosureResult').textContent=plan.error;document.querySelector('#applyContourClosure').disabled=true;return;}
+ const protectedGates=line.children.filter(piece=>piece.userData?.isFencePiece&&['gate','wicket'].includes(piece.userData.productType));
  const anchor=plan.anchor;
  const height=Number(anchor.userData.nominalHeight)||Number(document.querySelector('#lineHeight').value)||1500;
  const originalTurn=Number(anchor.userData.turnAfterAngle)||0;
@@ -2015,6 +2027,8 @@ document.querySelector('#applyContourClosure').addEventListener('click',()=>{
   line.add(piece);
  });
  reflowFenceLine(line);
+ protectedGates.forEach(gate=>{if(gate.parent!==line)line.add(gate);gate.visible=true;});
+ line.updateMatrixWorld(true);
  const end=getFenceLineEnd(line);
  const residual=end?.point.length()||0;
  if(residual>1){
@@ -2156,6 +2170,7 @@ function refreshSelectionTools(){
   gateButton.textContent=(owningPiece?.userData.gateIsOpen?'Закрыть ':'Открыть ')+noun;
  }
  if(gateStatus){gateStatus.hidden=!isGate;gateStatus.style.display=isGate?'block':'none';}
+ if(typeof syncGateFloatTools==='function')syncGateFloatTools();
  const lineEdit=document.querySelector('#lineEditTools');
  const inLine=!!owningPiece&&owningPiece.parent?.userData?.isFenceLine;
  if(lineEdit)lineEdit.style.display=inLine?'block':'none';
@@ -2314,6 +2329,57 @@ document.querySelector('#toggleSelectedGate').addEventListener('click',()=>{
  if(!gate||!['gate','wicket'].includes(gate.userData.productType))return;
  toggleGate(gate);
 });
+const gateFloatTools=document.querySelector('#gateFloatTools');
+const gateFloatPanel=document.querySelector('#gateFloatPanel');
+document.querySelector('#gateFloatHandle').addEventListener('click',()=>{
+ gateFloatPanel.hidden=!gateFloatPanel.hidden;
+});
+document.querySelector('#gateFloatToggle').addEventListener('click',()=>{
+ const gate=getSelectedFencePiece();
+ if(gate&&['gate','wicket'].includes(gate.userData.productType))toggleGate(gate);
+ syncGateFloatTools();
+});
+document.querySelector('#gateFloatMove').addEventListener('click',()=>{
+ if(!selected||selected.userData.locked)return;
+ moveMode=true;controls.enabled=false;refreshSelectionTools();
+ document.querySelector('#gateFloatPanel').hidden=true;
+});
+document.querySelector('#gateFloatApply').addEventListener('click',()=>{
+ const gate=getSelectedFencePiece();
+ if(!gate||!['gate','wicket'].includes(gate.userData.productType)||gate.userData.locked)return;
+ const width=Math.max(300,Math.min(6000,Number(document.querySelector('#gateFloatWidth').value)||gate.userData.gateWidth||gate.userData.nominalWidth||2000));
+ const height=Math.max(300,Math.min(4000,Number(document.querySelector('#gateFloatHeight').value)||gate.userData.gateHeight||1500));
+ const depth=Math.max(20,Math.min(1000,Number(document.querySelector('#gateFloatDepth').value)||gate.userData.gateDepth||80));
+ setSelectedDimensions({x:width,y:height,z:depth});
+ gate.userData.nominalWidth=width;gate.userData.gateWidth=width;gate.userData.nominalHeight=height;gate.userData.gateHeight=height;gate.userData.gateDepth=depth;
+ const line=gate.parent;
+ if(line?.userData?.isFenceLine)reflowFenceLine(line);
+ syncGateFloatTools();fitSceneWhenReady();
+});
+function syncGateFloatTools(){
+ const gate=getSelectedFencePiece();
+ const isGate=!!gate&&['gate','wicket'].includes(gate.userData.productType);
+ gateFloatTools.style.display=isGate?'block':'none';
+ if(!isGate){gateFloatPanel.hidden=true;return;}
+ const noun=gate.userData.productType==='wicket'?'Калитка':'Ворота';
+ document.querySelector('#gateFloatTitle').textContent='Настройки: '+noun.toLowerCase();
+ document.querySelector('#gateFloatToggle').textContent=(gate.userData.gateIsOpen?'Закрыть ':'Открыть ')+noun.toLowerCase();
+ document.querySelector('#gateFloatWidth').value=Math.round(Number(gate.userData.gateWidth)||Number(gate.userData.nominalWidth)||2000);
+ document.querySelector('#gateFloatHeight').value=Math.round(Number(gate.userData.gateHeight)||Number(gate.userData.nominalHeight)||1500);
+ document.querySelector('#gateFloatDepth').value=Math.round(Number(gate.userData.gateDepth)||80);
+}
+function updateGateFloatPosition(){
+ const gate=getSelectedFencePiece();
+ if(!gate||!['gate','wicket'].includes(gate.userData.productType)||!selected||selected.userData.locked&&gateFloatTools.style.display==='none')return;
+ const viewportRect=viewport.getBoundingClientRect();
+ const world=gate.getWorldPosition(new THREE.Vector3());
+ world.y+=Math.max(300,Number(gate.userData.gateHeight)||Number(gate.userData.nominalHeight)||1500)+180;
+ world.project(camera);
+ const visible=world.z>-1&&world.z<1&&world.x>=-1.2&&world.x<=1.2&&world.y>=-1.2&&world.y<=1.2;
+ gateFloatTools.style.display=visible?'block':'none';
+ if(visible){gateFloatTools.style.left=((world.x*.5+.5)*viewportRect.width)+'px';gateFloatTools.style.top=((-world.y*.5+.5)*viewportRect.height)+'px';}
+}
+
 
 function cloneIndependent(source){
  const copy=source.clone(true);
@@ -2812,6 +2878,7 @@ function animate(){
  updateCameraClipPlanes();
  if(selectedHelper&&selected)selectedHelper.update();
  renderer.render(scene,camera);
+ if(typeof updateGateFloatPosition==='function')updateGateFloatPosition();
 }
 
 animate();
