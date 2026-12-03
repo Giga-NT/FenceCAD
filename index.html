@@ -2445,7 +2445,8 @@ function stopDragging(event){
     if(target)break;
    }
    if(target){
-    const from=line.children.indexOf(draggedObject),to=line.children.indexOf(target);
+    const remaining=[...line.children].filter(piece=>piece!==draggedObject);
+    const to=remaining.indexOf(target);
     insertLineItem(line,draggedObject,to);
     document.querySelector('#lineBuilderResult').textContent='Элемент вставлен в линию перед выбранной секцией. Остальные секции сдвинуты.';
    }else{
