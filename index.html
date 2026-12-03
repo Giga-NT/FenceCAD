@@ -234,6 +234,7 @@ aside{min-width:0;overscroll-behavior:contain}
    <div><label for="lineSectionWidth">Ширина секции, мм</label><input id="lineSectionWidth" type="number" min="300" max="6000" value="2500"></div>
    <div><label for="lineGateWidth">Ширина ворот, мм</label><input id="lineGateWidth" type="number" min="0" max="6000" value="3500"></div>
    <div><label for="lineWicketWidth">Ширина калитки, мм</label><input id="lineWicketWidth" type="number" min="0" max="2000" value="1000"></div>
+   <div><label for="lineWicketLeaves">Исполнение калитки</label><select id="lineWicketLeaves"><option value="single">Одинарная</option><option value="double">Двойная (две створки)</option></select></div>
    <div><label for="lineHeight">Высота ограждения, мм</label><input id="lineHeight" type="number" min="300" max="4000" value="1500"></div>
    <div><label for="lineSectionAfter">Секций после ворот/калитки</label><input id="lineSectionAfter" type="number" min="0" max="40" value="0"></div>
    <div><label for="lineTurnAfter">Поворот после элемента №</label><input id="lineTurnAfter" type="number" min="0" max="82" value="0"></div>
@@ -1923,6 +1924,10 @@ function buildFenceLine(){
   alert('Добавь хотя бы одну секцию, ворота или калитку.');return;
  }
  const oldLine=root.children.find(child=>child.userData.isFenceLine);
+ // Не уничтожаем библиотечные модели, уже установленные в элементы линии:
+ // временно отсоединяем их и переносим в новую последовательность по индексу.
+ const preservedLibraryPieces=oldLine?oldLine.children.filter(piece=>piece.userData?.isFencePiece&&piece.userData?.isLibraryReplacement).map(piece=>({index:Number(piece.userData.lineItemIndex),type:piece.userData.productType,piece})):[];
+ preservedLibraryPieces.forEach(item=>oldLine.remove(item.piece));
  if(oldLine){root.remove(oldLine);disposeObject(oldLine);}
  const line=new THREE.Group();
  line.name='Линия ограждения';
@@ -1939,6 +1944,7 @@ function buildFenceLine(){
  const gateMechanism=document.querySelector('#lineGateMechanism').value;
  const gateOpening=document.querySelector('#lineGateOpening').value;
  const wicketHinge=document.querySelector('#lineWicketHinge').value;
+ const wicketLeaves=document.querySelector('#lineWicketLeaves')?.value==='double'?2:1;
  const slidingSide=document.querySelector('#lineSlidingSide').value;
  const previousType=productType;
  const previousWidth=document.querySelector('#panelW').value;
@@ -1978,7 +1984,7 @@ function buildFenceLine(){
     piece.userData.gateIsOpen=false;
     if(itemMechanism==='swing'){
      // Створки закреплены на неподвижных крайних столбах и вращаются от внешних петель навстречу друг другу.
-     const leafCount=isWicket||item.width<=2000?1:2;
+     const leafCount=isWicket?wicketLeaves:(item.width<=2000?1:2);
      const leafWidth=item.width/leafCount;
      let leafSource;
      if(leafCount===2){
@@ -2003,7 +2009,7 @@ function buildFenceLine(){
      const postMaterial=material(colors.dark||0x30363b);
      const supportWidth=Math.max(40,Number(document.querySelector('#postWidth').value)||80);
      const fixedPostXs=isWicket
-      ?[wicketHinge==='left'?-item.width/2:item.width/2]
+      ?(wicketLeaves===2?[-item.width/2,item.width/2]:[wicketHinge==='left'?-item.width/2:item.width/2])
       :[-item.width/2,item.width/2];
      fixedPostXs.forEach(x=>{
       const support=new THREE.Mesh(new THREE.BoxGeometry(supportWidth,height,supportWidth),postMaterial.clone());
@@ -2021,7 +2027,7 @@ function buildFenceLine(){
       leaf.userData.isFencePiece=false;
       delete leaf.userData.productType;
       // Наружный боковой столб остаётся неподвижным на опоре; на створке удаляем его дубль.
-      const hingeSide=isWicket?wicketHinge:(leafIndex===0?'left':'right');
+      const hingeSide=isWicket?(wicketLeaves===2?(leafIndex===0?'left':'right'):wicketHinge):(leafIndex===0?'left':'right');
       const hingePost=leaf.children.find(child=>child.userData.framePost===hingeSide);
       if(hingePost){leaf.remove(hingePost);disposeObject(hingePost);}
       const hingeLeft=hingeSide==='left';
@@ -2061,7 +2067,21 @@ function buildFenceLine(){
   document.querySelector('#panelH').value=previousHeight;
   selectObject(null);
  }
+ // Возвращаем пользовательские 3D-модели на их места. Остальные вновь
+ // созданные элементы остаются стандартными, а индексы линии сохраняются.
+ preservedLibraryPieces.forEach(({index,type,piece})=>{
+  if(!Number.isInteger(index)||index<0||index>=line.children.length)return;
+  const generated=line.children[index];
+  if(!generated?.userData?.isFencePiece||generated.userData.productType!==type)return;
+  line.remove(generated);disposeObject(generated);
+  piece.userData.lineItemIndex=index;
+  piece.userData.manualPosition=false;
+  line.add(piece);
+  const current=line.children.indexOf(piece);
+  if(current>=0){line.children.splice(current,1);line.children.splice(index,0,piece);}
+ });
  root.add(line);
+ reflowFenceLine(line);
  const postCount=items.length*2;
  document.querySelector('#lineBuilderResult').textContent=
   'Готово: '+items.length+' элементов · длина '+Math.round(cursor)+' мм · опорных стоек в моделях: '+postCount+' · вертикальных прутьев: '+totalBars+'.';
