@@ -1174,7 +1174,7 @@ function makeSelectedModelFenceSection(){
  if(model.parent)model.parent.remove(model);
  model.position.set(0,0,0);model.rotation.set(0,0,0);
  model.userData.isDecoration=false;model.userData.isUploadedModel=false;
- model.userData.isFencePiece=true;model.userData.productType='section';model.userData.isFenceLineItem=true;
+ model.userData.isFencePiece=true;model.userData.stableElementId=model.userData.stableElementId||THREE.MathUtils.generateUUID();model.userData.productType='section';model.userData.isFenceLineItem=true;
  model.userData.nominalWidth=dims.x;model.userData.nominalHeight=dims.y;
  model.userData.lineItemIndex=line.children.length;model.userData.turnAfterAngle=0;model.userData.manualPosition=false;
  line.add(model);if(!existingLine)root.add(line);
@@ -1969,12 +1969,14 @@ function buildFenceLine(){
  const oldLine=root.children.find(child=>child.userData.isFenceLine);
  // Не уничтожаем библиотечные модели, уже установленные в элементы линии:
  // временно отсоединяем их и переносим в новую последовательность по индексу.
- const preservedLibraryPieces=oldLine?oldLine.children.filter(piece=>piece.userData?.isFencePiece&&piece.userData?.isLibraryReplacement).map(piece=>({index:Number(piece.userData.lineItemIndex),type:piece.userData.productType,piece})):[];
+ const preservedLibraryPieces=oldLine?oldLine.children.filter(piece=>piece.userData?.isFencePiece).map(piece=>({index:Number(piece.userData.lineItemIndex),type:piece.userData.productType,piece})):[];
+ if(oldLine&&!oldLine.userData.stableLineId)oldLine.userData.stableLineId=THREE.MathUtils.generateUUID();
  preservedLibraryPieces.forEach(item=>oldLine.remove(item.piece));
  if(oldLine){root.remove(oldLine);disposeObject(oldLine);}
  const line=new THREE.Group();
  line.name='Линия ограждения';
  line.userData.isFenceLine=true;
+ line.userData.stableLineId=oldLine?.userData?.stableLineId||THREE.MathUtils.generateUUID();
  const items=[
   ...Array.from({length:sectionCount},()=>({type:'section',width:sectionWidth})),
   ...(gateWidth>0?[{type:'gate',width:gateWidth}]:[]),
@@ -2004,6 +2006,7 @@ function buildFenceLine(){
    piece.position.copy(cursor).addScaledVector(direction,item.width/2);
    piece.rotation.y=heading;
    piece.userData.isFencePiece=true;
+   piece.userData.stableElementId=piece.userData.stableElementId||THREE.MathUtils.generateUUID();
    piece.userData.productType=item.type;
    piece.userData.sectionIndex=index+1;
    piece.userData.lineItemIndex=index;
@@ -2122,6 +2125,7 @@ function buildFenceLine(){
   if(!generated?.userData?.isFencePiece||generated.userData.productType!==type)return;
   line.remove(generated);disposeObject(generated);
   piece.userData.lineItemIndex=index;
+  piece.userData.stableElementId=piece.userData.stableElementId||THREE.MathUtils.generateUUID();
   piece.userData.manualPosition=false;
   line.add(piece);
   const current=line.children.indexOf(piece);
@@ -2200,6 +2204,7 @@ function makeLineSection(width,heightOverride){
   piece=cloneIndependent(frame);
   piece.name='Секция '+(root.children.find(x=>x.userData.isFenceLine)?.children.length+1||1);
   piece.userData.isFencePiece=true;
+  piece.userData.stableElementId=piece.userData.stableElementId||THREE.MathUtils.generateUUID();
   piece.userData.productType='section';
   piece.userData.nominalWidth=width;
   piece.userData.nominalHeight=Number(heightOverride)||Number(previousHeight)||1500;
