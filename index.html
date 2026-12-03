@@ -2759,27 +2759,39 @@ document.querySelector('#gateFloatMove').addEventListener('click',()=>{
 });
 function setSelectedWicketHingeSide(side){
  const gate=getSelectedFencePiece();
- if(!gate||gate.userData.productType!=='wicket')return;
+ if(!gate||gate.userData.productType!=='wicket'||!['left','right'].includes(side))return;
  const pivots=[];
  gate.traverse(child=>{if(child.userData?.isGateLeafPivot)pivots.push(child);});
+ if(!pivots.length)return;
  gate.userData.wicketHinge=side;
+ const width=Number(gate.userData.gateWidth)||Number(gate.userData.nominalWidth)||0;
  pivots.forEach(pivot=>{
-  const content=pivot.userData.leafContent||pivot.children.find(child=>child.name==='Полотно створки');
+  // Створка — непосредственный дочерний объект pivot. Не ищем её по
+  // имени: у процедурных моделей и GLB имена отличаются.
+  const content=pivot.userData.leafContent||pivot.children.find(child=>child!==undefined);
   if(!content)return;
   const axis=pivot.userData.hingeAxis||'x';
   const bounds=getLocalObjectBounds(content);
   const min=bounds.min.clone().multiply(content.scale);
   const max=bounds.max.clone().multiply(content.scale);
   const coord=side==='left'?(axis==='x'?min.x:min.z):(axis==='x'?max.x:max.z);
+  const halfWidth=width/2;
   pivot.position.set(0,0,0);
-  if(axis==='x')pivot.position.x=coord;else pivot.position.z=coord;
+  if(axis==='x')pivot.position.x=side==='left'?-halfWidth:halfWidth;
+  else pivot.position.z=side==='left'?-halfWidth:halfWidth;
   content.position.set(0,0,0);
   if(axis==='x')content.position.x=-coord;else content.position.z=-coord;
   pivot.userData.hingeSide=side;
   pivot.userData.openRotation=(side==='left'?-1:1)*THREE.MathUtils.degToRad(82);
+  pivot.userData.closedRotation=0;
   pivot.rotation.set(0,0,0);
  });
+ // Переставляем неподвижную опору к выбранной стороне петель.
+ gate.children.filter(child=>child.name==='Неподвижный столб петель калитки').forEach(post=>{
+  post.position.x=side==='left'?-width/2:width/2;
+ });
  gate.userData.gateIsOpen=false;
+ gate.userData.gateState='closed';
  gate.updateMatrixWorld(true);
  syncGateFloatTools();
  recordHistory();
