@@ -348,6 +348,8 @@ aside{min-width:0;overscroll-behavior:contain}
 
 <div class="toolbar">
 <button id="fit" title="Вернуть модель в центр и вписать её в кадр">В центр</button>
+<button id="undoAction" title="Отменить действие (Ctrl+Z)" disabled>← Назад</button>
+<button id="redoAction" title="Повторить действие (Ctrl+Y)" disabled>Вперёд →</button>
 <button id="gridBtn">Сетка</button>
 <button id="saveProject" class="primary">Сохранить проект</button>
 <button id="openProject">Открыть проект</button>
@@ -1124,6 +1126,7 @@ document.querySelector('#replaceSelectedSection').addEventListener('click',()=>{
  openFenceModelLibrary();
  document.querySelector('#modelCategory').value='sections';
  renderCatalog();
+lastHistorySnapshot=historySnapshot();updateHistoryButtons();
 });
 document.querySelector('#replaceAllFenceSections').addEventListener('click',()=>{
  const piece=getSelectedFencePiece(),line=piece?.parent;
@@ -1159,6 +1162,17 @@ function makeSelectedModelFenceSection(){
  setWorkspaceMode('fence');
 }
 document.querySelector('#useSelectedAsFenceSection').addEventListener('click',makeSelectedModelFenceSection);
+function getLocalObjectBounds(object){
+ object.updateMatrixWorld(true);
+ const inverse=object.matrixWorld.clone().invert();
+ const bounds=new THREE.Box3();
+ object.traverse(child=>{
+  if(!child.isMesh||!child.geometry)return;
+  if(!child.geometry.boundingBox)child.geometry.computeBoundingBox();
+  if(child.geometry.boundingBox)bounds.union(child.geometry.boundingBox.clone().applyMatrix4(inverse.clone().multiply(child.matrixWorld)));
+ });
+ return bounds;
+}
 function showSectionReplacementChoice(wrapper,targetOrTargets,button){
  const dialog=document.querySelector('#sectionReplaceDialog');
  const targets=(Array.isArray(targetOrTargets)?targetOrTargets:[targetOrTargets]).filter(target=>target?.parent);
@@ -1171,17 +1185,25 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
   const replacementTemplate=cloneIndependent(wrapper);
   validTargets.forEach((target,index)=>{
    const replacement=index===0?wrapper:cloneIndependent(replacementTemplate);
-   target.updateMatrixWorld(true);replacement.updateMatrixWorld(true);
-   const targetBox=new THREE.Box3().setFromObject(target);
-   const modelBox=new THREE.Box3().setFromObject(replacement);
-   const targetSize=targetBox.getSize(new THREE.Vector3());
-   const modelSize=modelBox.getSize(new THREE.Vector3());
-   if(fit&&modelSize.x>0&&modelSize.y>0&&modelSize.z>0){
-    replacement.scale.set(targetSize.x/modelSize.x,targetSize.y/modelSize.y,targetSize.z/modelSize.z);
-   }
    const parent=target.parent,oldIndex=parent.children.indexOf(target);
    const oldUserData={...target.userData},replacementData={...replacement.userData};
    const oldPosition=target.position.clone(),oldRotation=target.rotation.clone();
+   const targetBounds=getLocalObjectBounds(target);
+   const targetSize=targetBounds.getSize(new THREE.Vector3());
+   const modelBounds=getLocalObjectBounds(replacement);
+   const modelSize=modelBounds.getSize(new THREE.Vector3());
+   if(modelSize.x<=0||modelSize.y<=0||modelSize.z<=0){disposeObject(replacement);return;}
+   if(fit){
+    replacement.scale.set(
+     targetSize.x/modelSize.x,
+     targetSize.y/modelSize.y,
+     targetSize.z/modelSize.z
+    );
+   }
+   const center=modelBounds.getCenter(new THREE.Vector3());
+   const localOffset=new THREE.Vector3(center.x*replacement.scale.x,center.y*replacement.scale.y,center.z*replacement.scale.z).applyEuler(oldRotation);
+   replacement.position.copy(oldPosition).sub(localOffset);
+   replacement.rotation.copy(oldRotation);
    target.children.filter(child=>child.userData?.isDecoration).forEach(child=>{target.remove(child);replacement.add(child);});
    replacement.name=replacement.name||'Секция из библиотеки';
    Object.assign(replacement.userData,oldUserData,replacementData);
@@ -1194,7 +1216,6 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    replacement.userData.nominalWidth=fit?(Number(oldUserData.nominalWidth)||targetSize.x):modelSize.x;
    replacement.userData.nominalHeight=fit?(Number(oldUserData.nominalHeight)||targetSize.y):modelSize.y;
    replacement.userData.manualPosition=false;
-   replacement.position.copy(oldPosition);replacement.rotation.copy(oldRotation);
    parent.add(replacement);
    if(oldIndex>=0){parent.children.splice(parent.children.indexOf(replacement),1);parent.children.splice(oldIndex,0,replacement);}
    parent.remove(target);disposeObject(target);
@@ -2931,6 +2952,74 @@ const projectSettingsIds=[
  'postShape','railShape','barShape','barSize','barSpacing','barCount',
  'newSize','newThickness','newMaterial','importUnits','lineSectionCount','lineSectionWidth','lineGateWidth','lineWicketWidth','lineHeight','lineTurnAfter','lineTurnAngle','lineGateMechanism','lineGateOpening','lineWicketHinge','lineSlidingSide'
 ];
+
+// ==========================================
+// ИСТОРИЯ ДЕЙСТВИЙ: UNDO / REDO
+// ==========================================
+const undoStack=[],redoStack=[];
+let restoringHistory=false,lastHistorySnapshot='';
+const HISTORY_LIMIT=40;
+function historySnapshot(){
+ return JSON.stringify(root.toJSON());
+}
+function updateHistoryButtons(){
+ const undo=document.querySelector('#undoAction'),redo=document.querySelector('#redoAction');
+ if(undo)undo.disabled=undoStack.length===0;
+ if(redo)redo.disabled=redoStack.length===0;
+}
+function recordHistory(){
+ if(restoringHistory)return;
+ try{
+  const snapshot=historySnapshot();
+  if(snapshot===lastHistorySnapshot)return;
+  undoStack.push(lastHistorySnapshot||snapshot);
+  if(undoStack.length>HISTORY_LIMIT)undoStack.shift();
+  lastHistorySnapshot=snapshot;
+  redoStack.length=0;
+  updateHistoryButtons();
+ }catch(error){console.warn('History snapshot failed',error);}
+}
+function restoreHistorySnapshot(snapshot){
+ if(!snapshot)return;
+ restoringHistory=true;
+ try{
+  const parsed=new THREE.ObjectLoader().parse(JSON.parse(snapshot));
+  root.clear();
+  while(parsed.children.length)root.add(parsed.children[0]);
+  frame=null;
+  root.traverse(child=>{if(child.userData?.isFrame&&!frame)frame=child;});
+  selectObject(null);moveMode=false;controls.enabled=true;
+  refreshSelectionTools();fitSceneWhenReady();
+  lastHistorySnapshot=historySnapshot();
+ }catch(error){console.error('History restore failed',error);alert('Не удалось восстановить состояние: '+error.message);}
+ finally{restoringHistory=false;updateHistoryButtons();}
+}
+function undoAction(){
+ if(!undoStack.length)return;
+ const current=historySnapshot(),previous=undoStack.pop();
+ redoStack.push(current);restoreHistorySnapshot(previous);
+}
+function redoAction(){
+ if(!redoStack.length)return;
+ const current=historySnapshot(),next=redoStack.pop();
+ undoStack.push(current);restoreHistorySnapshot(next);
+}
+document.querySelector('#undoAction').addEventListener('click',undoAction);
+document.querySelector('#redoAction').addEventListener('click',redoAction);
+document.addEventListener('keydown',event=>{
+ if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&event.key.toLowerCase()==='z'){
+  event.preventDefault();undoAction();
+ }else if((event.ctrlKey||event.metaKey)&&(event.key.toLowerCase()==='y'||(event.shiftKey&&event.key.toLowerCase()==='z'))){
+  event.preventDefault();redoAction();
+ }
+});
+document.addEventListener('click',event=>{
+ if(restoringHistory||!(event.target instanceof Element))return;
+ const button=event.target.closest('button');
+ if(!button||['undoAction','redoAction','saveProject','openProject'].includes(button.id))return;
+ if(button.disabled)return;
+ recordHistory();
+},true);
 
 function saveProject(){
  try{
