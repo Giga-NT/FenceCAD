@@ -1726,7 +1726,8 @@ function buildFenceLine(){
    piece.rotation.y=heading;
    piece.userData.isFencePiece=true;
    piece.userData.productType=item.type;
-   piece.userData.sectionIndex=index+1;\n   piece.userData.lineItemIndex=index;
+   piece.userData.sectionIndex=index+1;
+   piece.userData.lineItemIndex=index;
    if(item.type==='gate'){
     piece.userData.gateMechanism=gateMechanism;
     piece.userData.gateOpening=gateOpening;
