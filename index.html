@@ -1168,11 +1168,12 @@ function showSectionReplacementChoice(wrapper,target,button){
   const parent=target.parent;
   const oldIndex=parent.children.indexOf(target);
   const oldUserData={...target.userData};
+  const replacementData={...wrapper.userData};
   const oldPosition=target.position.clone(),oldRotation=target.rotation.clone();
   // Переносим пользовательский декор, прикреплённый к старой секции.
   target.children.filter(child=>child.userData?.isDecoration).forEach(child=>{target.remove(child);wrapper.add(child);});
   wrapper.name=wrapper.name||'Секция из библиотеки';
-  Object.assign(wrapper.userData,oldUserData);
+  Object.assign(wrapper.userData,oldUserData,replacementData);
   wrapper.userData.isFencePiece=true;
   wrapper.userData.productType='section';
   wrapper.userData.isFenceLineItem=true;
