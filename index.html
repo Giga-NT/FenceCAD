@@ -1066,10 +1066,11 @@ function loadImportedModel(asset){
   wrapper.traverse(child=>{
    if(child.isMesh){child.castShadow=true;child.receiveShadow=true;}
   });
-  if(selected&&selected.userData.isFencePiece&&selected.userData.productType==='section'){
+  const targetPiece=getSelectedFencePiece();
+  if(targetPiece&&targetPiece.userData.productType==='section'){
    wrapper.position.set(0,0,60);
-   selected.add(wrapper);
-   selectObject(selected);
+   targetPiece.add(wrapper);
+   selectObject(targetPiece);
   }else{
    root.add(wrapper);
    selectObject(wrapper);
