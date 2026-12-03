@@ -205,7 +205,9 @@ aside{min-width:0;overscroll-behavior:contain}
    <div><label for="lineTurnAfter">Поворот после секции №</label><input id="lineTurnAfter" type="number" min="0" max="40" value="0"></div>
    <div><label for="lineTurnAngle">Угол поворота, °</label><input id="lineTurnAngle" type="number" min="-180" max="180" step="5" value="90"></div>
    <div><label for="lineGateMechanism">Тип ворот</label><select id="lineGateMechanism"><option value="swing">Распашные</option><option value="sliding">Откатные</option></select></div>
-   <div><label for="lineGateOpening">Открывание распашных</label><select id="lineGateOpening"><option value="inward">Во внутрь участка</option><option value="outward">Наружу участка</option></select></div>
+   <div><label for="lineGateOpening">Открывание распашных ворот</label><select id="lineGateOpening"><option value="inward">Во внутрь участка</option><option value="outward">Наружу участка</option></select></div>
+   <div><label for="lineWicketHinge">Петли калитки</label><select id="lineWicketHinge"><option value="left">Левое открывание (петли слева)</option><option value="right">Правое открывание (петли справа)</option></select></div>
+   <div><label for="lineSlidingSide">Откатные ворота: сторона забора</label><select id="lineSlidingSide"><option value="inside">Откат внутри участка</option><option value="outside">Откат снаружи участка</option></select></div>
   </div>
   <button id="buildFenceLine" class="primary actionButton"><span>⌁</span> Собрать линию забора</button>
   <div id="lineBuilderResult" class="simpleHint">Поворот задаётся после указанной секции; 0 — прямая линия. Ворота: выбери механизм и направление открывания.</div>
@@ -1602,7 +1604,8 @@ function makeFrame(){
     wheel.castShadow=true;frame.add(wheel);
    });
   }
-  const hingeX=-w/2+postW/2;
+  const wicketHinge=document.querySelector('#lineWicketHinge')?.value||'left';
+  const hingeX=(currentType==='wicket'&&wicketHinge==='right')?w/2-postW/2:-w/2+postW/2;
   const hingeRadius=Math.max(8,Math.min(16,postW*0.16));
   [h*0.22,h*0.78].forEach(y=>{
    const barrel=new THREE.Mesh(new THREE.CylinderGeometry(hingeRadius,hingeRadius,58,20),hingeMat.clone());
@@ -1614,15 +1617,15 @@ function makeFrame(){
    plate.position.set(hingeX-postW*0.28,y,postD/2+34);
    plate.castShadow=true;frame.add(plate);
   });
-  const latchX=w/2-postW/2;
+  const latchX=(currentType==='wicket'&&wicketHinge==='right')?-w/2+postW/2:w/2-postW/2;
   const latchY=h*0.52;
   const latch=new THREE.Mesh(new THREE.BoxGeometry(34,76,12),hingeMat.clone());
   latch.name='Корпус замка';
-  latch.position.set(latchX+postW*0.22,latchY,postD/2+8);
+  latch.position.set(latchX+(currentType==='wicket'&&wicketHinge==='right'?-postW*0.22:postW*0.22),latchY,postD/2+8);
   latch.castShadow=true;frame.add(latch);
   const handle=new THREE.Mesh(new THREE.BoxGeometry(72,9,12),hingeMat.clone());
   handle.name='Ручка калитки';
-  handle.position.set(latchX+postW*0.22-24,latchY-22,postD/2+18);
+  handle.position.set(latchX+(currentType==='wicket'&&wicketHinge==='right'?-postW*0.22-24:postW*0.22-24),latchY-22,postD/2+18);
   handle.castShadow=true;frame.add(handle);
  }
 
@@ -1707,13 +1710,15 @@ function buildFenceLine(){
  const items=[
   ...Array.from({length:sectionCount},()=>({type:'section',width:sectionWidth})),
   ...(gateWidth>0?[{type:'gate',width:gateWidth}]:[]),
-  ...(wicketWidth>0?[{type:'gate',width:wicketWidth}]:[])
+  ...(wicketWidth>0?[{type:'wicket',width:wicketWidth}]:[])
  ];
  let cursor=new THREE.Vector3(0,0,0),heading=0,sectionOrdinal=0,totalBars=0;
  const turnAfter=Math.max(0,Math.floor(Number(document.querySelector('#lineTurnAfter').value)||0));
  const turnAngle=THREE.MathUtils.degToRad(Math.max(-180,Math.min(180,Number(document.querySelector('#lineTurnAngle').value)||0)));
  const gateMechanism=document.querySelector('#lineGateMechanism').value;
  const gateOpening=document.querySelector('#lineGateOpening').value;
+ const wicketHinge=document.querySelector('#lineWicketHinge').value;
+ const slidingSide=document.querySelector('#lineSlidingSide').value;
  const previousType=productType;
  const previousWidth=document.querySelector('#panelW').value;
  const previousHeight=document.querySelector('#panelH').value;
@@ -1724,7 +1729,7 @@ function buildFenceLine(){
    document.querySelector('#panelW').value=String(item.width);
    makeFrame();
    const piece=cloneIndependent(frame);
-   piece.name=item.type==='gate'?(item.width===wicketWidth&&wicketWidth>0&&index===items.length-1?'Калитка':'Ворота'):'Секция '+(sectionOrdinal+1);
+   piece.name=item.type==='wicket'?'Калитка':item.type==='gate'?'Ворота':'Секция '+(sectionOrdinal+1);
    const direction=new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
    piece.position.copy(cursor).addScaledVector(direction,item.width/2);
    piece.rotation.y=heading;
@@ -1732,17 +1737,23 @@ function buildFenceLine(){
    piece.userData.productType=item.type;
    piece.userData.sectionIndex=index+1;
    piece.userData.lineItemIndex=index;
-   if(item.type==='gate'){
-    piece.userData.gateMechanism=gateMechanism;
-    piece.userData.gateOpening=gateOpening;
-    piece.name+=' · '+(gateMechanism==='sliding'?'откатные':'распашные')+(gateMechanism==='swing'?(gateOpening==='inward'?' · внутрь':' · наружу'):'');
+   if(item.type==='gate'||item.type==='wicket'){
+    const isWicket=item.type==='wicket';
+    const itemMechanism=isWicket?'swing':gateMechanism;
+    const itemOpening=isWicket?'outward':gateOpening;
+    piece.userData.gateMechanism=itemMechanism;
+    piece.userData.gateOpening=itemOpening;
+    piece.userData.isWicket=isWicket;
+    piece.userData.wicketHinge=isWicket?wicketHinge:null;
+    piece.userData.slidingSide=slidingSide;
+    piece.name+=' · '+(isWicket?'калитка':itemMechanism==='sliding'?'откатные':'распашные')+(itemMechanism==='swing'?(itemOpening==='inward'?' · внутрь':' · наружу'):'');
     piece.userData.gateWidth=item.width;
     piece.userData.gateHeight=height;
     piece.userData.gateBasePosition=piece.position.clone();
     piece.userData.gateIsOpen=false;
-    if(gateMechanism==='swing'){
+    if(itemMechanism==='swing'){
      // Створки закреплены на неподвижных крайних столбах и вращаются от внешних петель навстречу друг другу.
-     const leafCount=item.width<=2000?1:2;
+     const leafCount=isWicket||item.width<=2000?1:2;
      const leafWidth=item.width/leafCount;
      let leafSource;
      if(leafCount===2){
@@ -1768,18 +1779,20 @@ function buildFenceLine(){
       pivot.name='Створка '+(leafIndex+1)+' распашных ворот';
       const leaf=cloneIndependent(leafSource);
       // Наружный боковой столб остаётся неподвижным на опоре; на створке удаляем его дубль.
-      const hingeSide=leafIndex===0?'left':'right';
+      const hingeSide=isWicket?wicketHinge:(leafIndex===0?'left':'right');
       const hingePost=leaf.children.find(child=>child.userData.framePost===hingeSide);
       if(hingePost){leaf.remove(hingePost);disposeObject(hingePost);}
-      leaf.position.x=leafIndex===0?leafWidth/2:-leafWidth/2;
-      pivot.position.x=leafIndex===0?-item.width/2:item.width/2;
+      const hingeLeft=hingeSide==='left';
+      leaf.position.x=hingeLeft?leafWidth/2:-leafWidth/2;
+      pivot.position.x=hingeLeft?-item.width/2:item.width/2;
       pivot.add(leaf);
       pivot.userData.closedRotation=0;
-      pivot.userData.openRotation=(gateOpening==='inward'?1:-1)*(leafIndex===0?1:-1)*THREE.MathUtils.degToRad(82);
+      pivot.userData.openRotation=(itemOpening==='inward'?1:-1)*(hingeLeft?1:-1)*THREE.MathUtils.degToRad(82);
       piece.add(pivot);
      }
      disposeObject(leafSource);
      piece.userData.gateLeafCount=leafCount;
+     piece.userData.slidingSide=slidingSide;
      piece.position.copy(cursor);
     }
    }else{
@@ -2192,7 +2205,13 @@ function toggleGate(gate){
    gate.userData.slideWarning=warning;
   }
   gate.position.copy(gate.userData.gateBasePosition);
-  if(opening)gate.position.x+=direction*travel;
+  if(opening){
+   const heading=gate.rotation.y||0;
+   const alongFence=new THREE.Vector3(-Math.cos(heading),0,Math.sin(heading));
+   gate.position.addScaledVector(alongFence,travel);
+   const sideSign=gate.userData.slidingSide==='outside'?-1:1;
+   gate.position.z+=sideSign*clearance*0; // сторона отката задаётся смещением механизма ниже
+  }
   gate.userData.slideWarning.visible=opening&&travel<width;
   gate.userData.gateIsOpen=opening;
   const result=document.querySelector('#lineBuilderResult');
@@ -2214,7 +2233,7 @@ canvas.addEventListener('dblclick',event=>{
  let gate=null;
  for(const hit of hits){
   for(let node=hit.object;node&&node!==root;node=node.parent){
-   if(node.userData?.isFencePiece&&node.userData.productType==='gate'){gate=node;break;}
+   if(node.userData?.isFencePiece&&['gate','wicket'].includes(node.userData.productType)){gate=node;break;}
   }
   if(gate)break;
  }
@@ -2303,7 +2322,7 @@ document.querySelector('#gridBtn').addEventListener(
 const projectSettingsIds=[
  'panelW','panelH','postWidth','postDepth','railHeight','railDepth',
  'postShape','railShape','barShape','barSize','barSpacing','barCount',
- 'newSize','newThickness','newMaterial','importUnits','lineSectionCount','lineSectionWidth','lineGateWidth','lineWicketWidth','lineHeight','lineTurnAfter','lineTurnAngle','lineGateMechanism','lineGateOpening'
+ 'newSize','newThickness','newMaterial','importUnits','lineSectionCount','lineSectionWidth','lineGateWidth','lineWicketWidth','lineHeight','lineTurnAfter','lineTurnAngle','lineGateMechanism','lineGateOpening','lineWicketHinge','lineSlidingSide'
 ];
 
 function saveProject(){
