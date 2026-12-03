@@ -342,7 +342,7 @@ aside{min-width:0;overscroll-behavior:contain}
 </div>
 </aside>
 
-<div id="sectionReplaceDialog" hidden><div class="replaceCard"><h3>Как установить модель?</h3><p>Выбранная модель заменит только выделенную секцию. Выбери, как обработать её размеры.</p><button id="replaceFit" class="primary" type="button">Подогнать под размер проёма</button><button id="replaceOriginal" type="button">Сохранить размер модели из библиотеки</button><button id="replaceCancel" class="replaceCancel" type="button">Отмена</button></div></div>
+<div id="sectionReplaceDialog" hidden><div class="replaceCard"><h3>Как установить модель?</h3><p>Выбранная модель заменит выделенный элемент линии — секцию, ворота или калитку. Выбери, как обработать её размеры.</p><button id="replaceFit" class="primary" type="button">Подогнать под размер проёма</button><button id="replaceOriginal" type="button">Сохранить размер модели из библиотеки</button><button id="replaceCancel" class="replaceCancel" type="button">Отмена</button></div></div>
 <main id="viewport">
 <canvas id="view"></canvas>
 
@@ -1141,12 +1141,12 @@ function openFenceModelLibrary(){
 }
 document.querySelector('#replaceSelectedSection').addEventListener('click',()=>{
  const piece=getSelectedFencePiece();
- if(!piece||piece.userData.productType!=='section')return;
+ if(!piece||!['section','gate','wicket'].includes(piece.userData.productType)||!piece.parent?.userData?.isFenceLine)return;
  pendingSectionReplacement=piece;
  openFenceModelLibrary();
- document.querySelector('#modelCategory').value='sections';
+ document.querySelector('#modelCategory').value=piece.userData.productType==='section'?'sections':'gates';
  renderCatalog();
-lastHistorySnapshot=historySnapshot()||'';updateHistoryButtons();
+ lastHistorySnapshot=historySnapshot()||'';updateHistoryButtons();
 });
 document.querySelector('#replaceAllFenceSections').addEventListener('click',()=>{
  const piece=getSelectedFencePiece(),line=piece?.parent;
@@ -1223,11 +1223,12 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    target.children.filter(child=>child.userData?.isDecoration).forEach(child=>{target.remove(child);replacement.add(child);});
    replacement.name=replacement.name||'Секция из библиотеки';
    Object.assign(replacement.userData,oldUserData,replacementData);
-   replacement.userData.isFencePiece=true;replacement.userData.productType='section';
+   const preservedType=['section','gate','wicket'].includes(oldUserData.productType)?oldUserData.productType:'section';
+   replacement.userData.isFencePiece=true;replacement.userData.productType=preservedType;
    replacement.userData.isFenceLineItem=true;replacement.userData.isDecoration=false;
    replacement.userData.isLibraryReplacement=true;replacement.userData.sourcePath=replacementData.sourcePath||'';
-   replacement.userData.nominalWidth=fit?(Number(oldUserData.nominalWidth)||targetSize.x):orientedSize.x;
-   replacement.userData.nominalHeight=fit?(Number(oldUserData.nominalHeight)||targetSize.y):modelSize.y;
+   replacement.userData.nominalWidth=fit?(Number(oldUserData.nominalWidth)||Number(oldUserData.gateWidth)||targetSize.x):orientedSize.x;
+   replacement.userData.nominalHeight=fit?(Number(oldUserData.nominalHeight)||Number(oldUserData.gateHeight)||targetSize.y):modelSize.y;
    replacement.userData.manualPosition=false;replacement.userData.autoOriented=turnModel;
    parent.add(replacement);
    if(oldIndex>=0){parent.children.splice(parent.children.indexOf(replacement),1);parent.children.splice(oldIndex,0,replacement);}
@@ -2382,7 +2383,7 @@ function refreshSelectionTools(){
  tools.style.display='block';
  const owningPiece=getSelectedFencePiece();
  if(applyAll)applyAll.style.display=owningPiece?.userData.productType==='section'?'block':'none';
- const canReplace=owningPiece?.userData.productType==='section'&&owningPiece.parent?.userData?.isFenceLine;
+ const canReplace=!!owningPiece&&['section','gate','wicket'].includes(owningPiece.userData.productType)&&owningPiece.parent?.userData?.isFenceLine;
  const replacePanel=document.querySelector('#fenceReplacementPanel');
  if(replacePanel)replacePanel.style.display=canReplace?'block':'none';
  const replaceButton=document.querySelector('#replaceSelectedSection');
