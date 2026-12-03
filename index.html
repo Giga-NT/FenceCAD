@@ -1162,8 +1162,9 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
   dialog.hidden=true;
   const validTargets=targets.filter(target=>target?.parent);
   if(!validTargets.length){pendingSectionReplacement=null;disposeObject(wrapper);return;}
+  const replacementTemplate=cloneIndependent(wrapper);
   validTargets.forEach((target,index)=>{
-   const replacement=index===0?wrapper:cloneIndependent(wrapper);
+   const replacement=index===0?wrapper:cloneIndependent(replacementTemplate);
    target.updateMatrixWorld(true);replacement.updateMatrixWorld(true);
    const targetBox=new THREE.Box3().setFromObject(target);
    const modelBox=new THREE.Box3().setFromObject(replacement);
@@ -1193,6 +1194,7 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    parent.remove(target);disposeObject(target);
    if(parent.userData?.isFenceLine)reflowFenceLine(parent);
   });
+  disposeObject(replacementTemplate);
   const resultLine=validTargets[0].parent?.userData?.isFenceLine?validTargets[0].parent:root.children.find(child=>child.userData?.isFenceLine);
   pendingSectionReplacement=null;
   setWorkspaceMode('fence');
