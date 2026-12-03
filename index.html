@@ -1196,7 +1196,7 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    if(fit)replacement.scale.set(targetSize.x/orientedSize.x,targetSize.y/orientedSize.y,targetSize.z/orientedSize.z);
    // Локальный ноль модели переносится в центр основания.
    // При перестроении линии именно эта точка ставится на уровень земли.
-   const anchor=new THREE.Vector3((modelBounds.min.x+modelBounds.max.x)/2,modelBounds.min.y,(modelBounds.min.z+modelBounds.max.z)/2);
+   const anchor=new THREE.Vector3((modelBounds.min.x+modelBounds.max.x)/2,modelBounds.min.y,(modelBounds.min.z+modelBounds.max.z)/2).multiply(replacement.scale);
    replacement.children.forEach(child=>child.position.sub(anchor));
    replacement.rotation.set(oldRotation.x,oldRotation.y+(turnModel?Math.PI/2:0),oldRotation.z);
    replacement.position.copy(oldPosition);
@@ -2952,8 +2952,8 @@ const projectSettingsIds=[
 // ==========================================
 const undoStack=[],redoStack=[];
 let restoringHistory=false,lastHistorySnapshot='';
-const HISTORY_LIMIT=6;
-const MAX_HISTORY_SNAPSHOT_CHARS=8*1024*1024;
+const HISTORY_LIMIT=4;
+const MAX_HISTORY_SNAPSHOT_CHARS=3*1024*1024;
 function historySnapshot(){
  const snapshot=JSON.stringify(root.toJSON());
  if(snapshot.length>MAX_HISTORY_SNAPSHOT_CHARS){
