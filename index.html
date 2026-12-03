@@ -1769,9 +1769,12 @@ function buildFenceLine(){
      piece.clear();
      const postMaterial=material(colors.dark||0x30363b);
      const supportWidth=Math.max(40,Number(document.querySelector('#postWidth').value)||80);
-     [-item.width/2,item.width/2].forEach(x=>{
+     const fixedPostXs=isWicket
+      ?[wicketHinge==='left'?-item.width/2:item.width/2]
+      :[-item.width/2,item.width/2];
+     fixedPostXs.forEach(x=>{
       const support=new THREE.Mesh(new THREE.BoxGeometry(supportWidth,height,supportWidth),postMaterial.clone());
-      support.name='Неподвижный опорный столб ворот';
+      support.name=isWicket?'Неподвижный столб петель калитки':'Неподвижный опорный столб ворот';
       support.position.set(x,height/2,0);
       support.castShadow=true;support.receiveShadow=true;
       piece.add(support);
@@ -1795,7 +1798,8 @@ function buildFenceLine(){
      disposeObject(leafSource);
      piece.userData.gateLeafCount=leafCount;
      piece.userData.slidingSide=slidingSide;
-     piece.position.copy(cursor);
+     // Центр группы совпадает с центром проёма; петли створок заданы от его краёв.
+     piece.position.copy(cursor).addScaledVector(direction,item.width/2);
     }
    }else{
     sectionOrdinal++;
