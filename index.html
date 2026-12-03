@@ -361,7 +361,7 @@ aside{min-width:0;overscroll-behavior:contain}
 <h3>Свойства элемента</h3>
 
 <div id="selection" class="empty">Выбери элемент в сцене.</div>
-<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="useSelectedAsFenceSection" class="actionButton" style="display:none">Сделать модель секцией забора</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div id="gateFloatTools" class="gateFloatTools" style="display:none"><button id="gateFloatHandle" type="button" class="gateFloatHandle" title="Открыть инструменты ворот или калитки">⚙</button><div id="gateFloatPanel" class="gateFloatPanel" hidden><b id="gateFloatTitle">Инструменты</b><div class="gateFloatRow"><button id="gateFloatToggle" type="button">Открыть</button><button id="gateFloatMove" type="button">Переместить</button></div><label>Ширина, мм <button class="infoTip" type="button" title="Общая ширина проёма между крайними опорами.">i</button><input id="gateFloatWidth" type="number" min="300" max="6000" step="10"></label><label>Высота, мм <button class="infoTip" type="button" title="Высота конструкции от уровня земли до верхней точки.">i</button><input id="gateFloatHeight" type="number" min="300" max="4000" step="10"></label><label>Глубина, мм <button class="infoTip" type="button" title="Толщина конструкции по глубине.">i</button><input id="gateFloatDepth" type="number" min="20" max="1000" step="10"></label><button id="gateFloatApply" type="button" class="actionButton">Применить размеры</button><small><button class="infoTip" type="button" title="Включает режим перемещения: выделенный объект можно перетащить мышью в 3D-сцене.">i</button> Перемещение выполняется перетаскиванием в режиме перемещения.</small></div></div><div id="lineEditTools" class="selectionHelp" style="display:none"><b>Редактирование выбранного элемента линии</b><div id="lineSelectedHint" class="selectionHelp">Выбранный элемент</div><div class="row"><label style="flex:1">Ширина добавляемой секции, мм<input id="insertSectionWidth" type="number" min="300" max="6000" step="50" value="1250"></label><label style="flex:1">Поворот после элемента, °<input id="insertTurnAngle" type="number" min="-180" max="180" step="5" value="90"></label></div><div class="row"><button id="insertSectionAfter" class="actionButton">＋ Добавить секцию после неё</button><button id="addTurnAfter" class="actionButton">↪ Поворот после неё</button></div><button id="replaceSelectedSection" class="actionButton" style="display:none">▧ Заменить секцию 3D-моделью</button><div class="selectionHelp">Сначала щёлкни по нужной секции в 3D — она выделится целиком. Затем добавляй продолжение именно после неё. Ворота и калитку можно вставить перетаскиванием на секцию.</div></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
+<div id="selectionTools" class="selectionTools" style="display:none"><div id="selectionStatus" class="selectionStatus"></div><div class="row"><button id="lockElement">Закрепить</button><button id="moveMode">Режим перемещения: выкл.</button></div><button id="applyDecorToAll" class="actionButton" style="display:none">Применить декор ко всем секциям</button><button id="useSelectedAsFenceSection" class="actionButton" style="display:none">Сделать модель секцией забора</button><button id="toggleSelectedGate" class="actionButton" style="display:none">Открыть калитку</button><div id="gateActionStatus" class="selectionHelp" style="display:none"></div><div id="gateFloatTools" class="gateFloatTools" style="display:none"><button id="gateFloatHandle" type="button" class="gateFloatHandle" title="Открыть инструменты ворот или калитки">⚙</button><div id="gateFloatPanel" class="gateFloatPanel" hidden><b id="gateFloatTitle">Инструменты</b><div class="gateFloatRow"><button id="gateFloatToggle" type="button">Открыть</button><button id="gateFloatMove" type="button">Переместить</button></div><label>Ширина, мм <button class="infoTip" type="button" title="Общая ширина проёма между крайними опорами.">i</button><input id="gateFloatWidth" type="number" min="300" max="6000" step="10"></label><label>Высота, мм <button class="infoTip" type="button" title="Высота конструкции от уровня земли до верхней точки.">i</button><input id="gateFloatHeight" type="number" min="300" max="4000" step="10"></label><label>Глубина, мм <button class="infoTip" type="button" title="Толщина конструкции по глубине.">i</button><input id="gateFloatDepth" type="number" min="20" max="1000" step="10"></label><button id="gateFloatApply" type="button" class="actionButton">Применить размеры</button><small><button class="infoTip" type="button" title="Включает режим перемещения: выделенный объект можно перетащить мышью в 3D-сцене.">i</button> Перемещение выполняется перетаскиванием в режиме перемещения.</small></div></div><div id="lineEditTools" class="selectionHelp" style="display:none"><b>Редактирование выбранного элемента линии</b><div id="lineSelectedHint" class="selectionHelp">Выбранный элемент</div><div id="fencePieceDimensions" class="row"><label style="flex:1">Ширина, мм<input id="fencePieceWidth" type="number" min="300" max="6000" step="10"></label><label style="flex:1">Высота, мм<input id="fencePieceHeight" type="number" min="300" max="4000" step="10"></label><label style="flex:1">Глубина, мм<input id="fencePieceDepth" type="number" min="20" max="2000" step="10"></label></div><button id="applyFencePieceDimensions" class="actionButton">Применить размеры этой секции</button><div class="row"><label style="flex:1">Ширина добавляемой секции, мм<input id="insertSectionWidth" type="number" min="300" max="6000" step="50" value="1250"></label><label style="flex:1">Поворот после элемента, °<input id="insertTurnAngle" type="number" min="-180" max="180" step="5" value="90"></label></div><div class="row"><button id="insertSectionAfter" class="actionButton">＋ Добавить секцию после неё</button><button id="addTurnAfter" class="actionButton">↪ Поворот после неё</button></div><button id="replaceSelectedSection" class="actionButton" style="display:none">▧ Заменить секцию 3D-моделью</button><div class="selectionHelp">Сначала щёлкни по нужной секции в 3D — она выделится целиком. Затем добавляй продолжение именно после неё. Ворота и калитку можно вставить перетаскиванием на секцию.</div></div><div class="selectionHelp">Поворот выбранного элемента задаётся углом Y ниже. Для переноса декора выбери секцию, добавь на неё 3D-модель из каталога, затем нажми «Применить декор ко всем секциям».</div></div>
 
 <div id="props" style="display:none">
 
@@ -2317,6 +2317,7 @@ function refreshSelectionTools(){
  const lineEdit=document.querySelector('#lineEditTools');
  const inLine=!!owningPiece&&owningPiece.parent?.userData?.isFenceLine;
  if(lineEdit)lineEdit.style.display=inLine?'block':'none';
+ if(typeof updateFencePieceDimensionInputs==='function')updateFencePieceDimensionInputs();
  const lineSelectedHint=document.querySelector('#lineSelectedHint');
  if(lineSelectedHint&&inLine){
   const kind=owningPiece.userData.productType==='section'?'Секция':owningPiece.userData.productType==='wicket'?'Калитка':'Ворота';
@@ -2328,6 +2329,43 @@ function refreshSelectionTools(){
  lock.textContent=locked?'Открепить':'Закрепить';lock.classList.toggle('locked',locked);
  move.textContent=moveMode?'Режим перемещения: вкл.':'Режим перемещения: выкл.';move.classList.toggle('active',moveMode);move.disabled=locked;
 }
+function updateFencePieceDimensionInputs(){
+ const piece=getSelectedFencePiece();
+ const panel=document.querySelector('#fencePieceDimensions');
+ const apply=document.querySelector('#applyFencePieceDimensions');
+ if(!panel||!apply)return;
+ const inLine=!!piece&&piece.parent?.userData?.isFenceLine;
+ panel.style.display=inLine?'flex':'none';
+ apply.style.display=inLine?'block':'none';
+ if(!inLine)return;
+ const bounds=new THREE.Box3().setFromObject(piece);
+ const size=bounds.getSize(new THREE.Vector3());
+ document.querySelector('#fencePieceWidth').value=Math.max(1,Math.round(Number(piece.userData.nominalWidth)||size.x));
+ document.querySelector('#fencePieceHeight').value=Math.max(1,Math.round(Number(piece.userData.nominalHeight)||size.y));
+ document.querySelector('#fencePieceDepth').value=Math.max(1,Math.round(size.z));
+}
+document.querySelector('#applyFencePieceDimensions').addEventListener('click',()=>{
+ const piece=getSelectedFencePiece();
+ if(!piece||!piece.parent?.userData?.isFenceLine||piece.userData.locked)return;
+ const width=Number(document.querySelector('#fencePieceWidth').value);
+ const height=Number(document.querySelector('#fencePieceHeight').value);
+ const depth=Number(document.querySelector('#fencePieceDepth').value);
+ if(![width,height,depth].every(v=>Number.isFinite(v)&&v>0)){
+  alert('Укажи корректные размеры больше нуля.');return;
+ }
+ if(width<300||width>6000||height<300||height>4000||depth<20||depth>2000){
+  alert('Допустимые размеры: ширина 300–6000 мм, высота 300–4000 мм, глубина 20–2000 мм.');return;
+ }
+ selected=piece;
+ setSelectedDimensions({x:width,y:height,z:depth});
+ piece.userData.nominalWidth=width;
+ piece.userData.nominalHeight=height;
+ piece.userData.manualPosition=false;
+ reflowFenceLine(piece.parent);
+ selectObject(piece);
+ updateFencePieceDimensionInputs();
+ document.querySelector('#lineBuilderResult').textContent='Размеры элемента изменены. Остальные секции сохранены.';
+});
 function selectObject(object){
  selected=object;const selection=document.querySelector('#selection'),props=document.querySelector('#props');
  if(!object){selection.textContent='Выбери элемент в сцене.';props.style.display='none';refreshSelectionTools();updateSelectionHelper();return;}
