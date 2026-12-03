@@ -1739,6 +1739,9 @@ function buildFenceLine(){
      // До 2000 мм — одна створка, шире — две равные створки.
      const leafCount=item.width<=2000?1:2;
      const original=cloneIndependent(piece);
+     original.position.set(0,0,0);
+     original.rotation.set(0,0,0);
+     original.scale.set(1,1,1);
      piece.clear();
      const leafWidth=item.width/leafCount;
      for(let leafIndex=0;leafIndex<leafCount;leafIndex++){
