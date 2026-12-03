@@ -1126,7 +1126,7 @@ document.querySelector('#replaceSelectedSection').addEventListener('click',()=>{
  openFenceModelLibrary();
  document.querySelector('#modelCategory').value='sections';
  renderCatalog();
-lastHistorySnapshot=historySnapshot();updateHistoryButtons();
+lastHistorySnapshot=historySnapshot()||'';updateHistoryButtons();
 });
 document.querySelector('#replaceAllFenceSections').addEventListener('click',()=>{
  const piece=getSelectedFencePiece(),line=piece?.parent;
@@ -1188,52 +1188,39 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    const parent=target.parent,oldIndex=parent.children.indexOf(target);
    const oldUserData={...target.userData},replacementData={...replacement.userData};
    const oldPosition=target.position.clone(),oldRotation=target.rotation.clone();
-   const targetBounds=getLocalObjectBounds(target);
-   const targetSize=targetBounds.getSize(new THREE.Vector3());
-   const modelBounds=getLocalObjectBounds(replacement);
-   const modelSize=modelBounds.getSize(new THREE.Vector3());
+   const targetBounds=getLocalObjectBounds(target),targetSize=targetBounds.getSize(new THREE.Vector3());
+   const modelBounds=getLocalObjectBounds(replacement),modelSize=modelBounds.getSize(new THREE.Vector3());
    if(modelSize.x<=0||modelSize.y<=0||modelSize.z<=0){disposeObject(replacement);return;}
-   // В этой сцене вертикальная ось — Y. Если модель вытянута вдоль Z,
-   // автоматически разворачиваем её в плоскость пролёта X.
    const turnModel=Math.abs(modelSize.z)>Math.abs(modelSize.x);
    const orientedSize=new THREE.Vector3(turnModel?modelSize.z:modelSize.x,modelSize.y,turnModel?modelSize.x:modelSize.z);
-   if(fit){
-    replacement.scale.set(targetSize.x/orientedSize.x,targetSize.y/orientedSize.y,targetSize.z/orientedSize.z);
-   }
-   const modelAnchor=new THREE.Vector3(modelBounds.getCenter(new THREE.Vector3()).x,modelBounds.min.y,modelBounds.getCenter(new THREE.Vector3()).z);
-   const targetAnchor=new THREE.Vector3(targetBounds.getCenter(new THREE.Vector3()).x,targetBounds.min.y,targetBounds.getCenter(new THREE.Vector3()).z);
-   const orientRotation=new THREE.Euler(oldRotation.x,oldRotation.y+(turnModel?Math.PI/2:0),oldRotation.z);
-   const modelOffset=modelAnchor.clone().multiply(replacement.scale).applyEuler(orientRotation);
-   const targetOffset=targetAnchor.applyEuler(oldRotation);
-   replacement.rotation.copy(orientRotation);
-   replacement.position.copy(oldPosition).add(targetOffset).sub(modelOffset);
+   if(fit)replacement.scale.set(targetSize.x/orientedSize.x,targetSize.y/orientedSize.y,targetSize.z/orientedSize.z);
+   // Локальный ноль модели переносится в центр основания.
+   // При перестроении линии именно эта точка ставится на уровень земли.
+   const anchor=new THREE.Vector3((modelBounds.min.x+modelBounds.max.x)/2,modelBounds.min.y,(modelBounds.min.z+modelBounds.max.z)/2);
+   replacement.children.forEach(child=>child.position.sub(anchor));
+   replacement.rotation.set(oldRotation.x,oldRotation.y+(turnModel?Math.PI/2:0),oldRotation.z);
+   replacement.position.copy(oldPosition);
    target.children.filter(child=>child.userData?.isDecoration).forEach(child=>{target.remove(child);replacement.add(child);});
    replacement.name=replacement.name||'Секция из библиотеки';
    Object.assign(replacement.userData,oldUserData,replacementData);
-   replacement.userData.isFencePiece=true;
-   replacement.userData.productType='section';
-   replacement.userData.isFenceLineItem=true;
-   replacement.userData.isDecoration=false;
-   replacement.userData.isLibraryReplacement=true;
-   replacement.userData.sourcePath=replacementData.sourcePath||'';
+   replacement.userData.isFencePiece=true;replacement.userData.productType='section';
+   replacement.userData.isFenceLineItem=true;replacement.userData.isDecoration=false;
+   replacement.userData.isLibraryReplacement=true;replacement.userData.sourcePath=replacementData.sourcePath||'';
    replacement.userData.nominalWidth=fit?(Number(oldUserData.nominalWidth)||targetSize.x):orientedSize.x;
    replacement.userData.nominalHeight=fit?(Number(oldUserData.nominalHeight)||targetSize.y):modelSize.y;
-   replacement.userData.manualPosition=false;
-   replacement.userData.autoOriented=turnModel;
+   replacement.userData.manualPosition=false;replacement.userData.autoOriented=turnModel;
    parent.add(replacement);
    if(oldIndex>=0){parent.children.splice(parent.children.indexOf(replacement),1);parent.children.splice(oldIndex,0,replacement);}
    parent.remove(target);disposeObject(target);
    if(parent.userData?.isFenceLine)reflowFenceLine(parent);
   });
   disposeObject(replacementTemplate);
-  const resultLine=validTargets[0].parent?.userData?.isFenceLine?validTargets[0].parent:root.children.find(child=>child.userData?.isFenceLine);
-  pendingSectionReplacement=null;
-  setWorkspaceMode('fence');
+  const resultLine=root.children.find(child=>child.userData?.isFenceLine);
+  pendingSectionReplacement=null;setWorkspaceMode('fence');
   if(button){button.disabled=false;const small=button.querySelector('small');if(small)small.textContent='Модель применена к '+validTargets.length+' секциям';}
   const finalSelection=resultLine?.children.find(child=>child.userData?.isFencePiece&&child.userData.productType==='section');
   if(finalSelection)selectObject(finalSelection);
-  fitSceneWhenReady();
-  recordHistory();
+  fitSceneWhenReady();recordHistory();
  };
  document.querySelector('#replaceFit').onclick=()=>finish(true);
  document.querySelector('#replaceOriginal').onclick=()=>finish(false);
@@ -2844,6 +2831,7 @@ window.addEventListener('pointermove',event=>{
 });
 function stopDragging(event){
  if(!dragging)return;
+ const changedObject=draggedObject;
  if(event&&draggedObject&&['gate','wicket'].includes(draggedObject.userData.productType)){
   const line=draggedObject.parent;
   if(line?.userData?.isFenceLine&&event.type==='pointerup'){
@@ -2884,6 +2872,7 @@ function stopDragging(event){
  }
  if(event&&dragPointerId!==null&&canvas.hasPointerCapture?.(dragPointerId))canvas.releasePointerCapture(dragPointerId);
  dragging=false;dragPointerId=null;draggedObject=null;controls.enabled=!moveMode;
+ if(changedObject)setTimeout(()=>recordHistory(),0);
 }
 window.addEventListener('pointerup',stopDragging);window.addEventListener('pointercancel',stopDragging);
 document.querySelector('#lockElement').addEventListener('click',()=>{if(!selected)return;selected.userData.locked=!selected.userData.locked;if(selected.userData.locked)stopDragging();refreshSelectionTools();updateSelectionHelper();});
@@ -2963,9 +2952,15 @@ const projectSettingsIds=[
 // ==========================================
 const undoStack=[],redoStack=[];
 let restoringHistory=false,lastHistorySnapshot='';
-const HISTORY_LIMIT=40;
+const HISTORY_LIMIT=6;
+const MAX_HISTORY_SNAPSHOT_CHARS=8*1024*1024;
 function historySnapshot(){
- return JSON.stringify(root.toJSON());
+ const snapshot=JSON.stringify(root.toJSON());
+ if(snapshot.length>MAX_HISTORY_SNAPSHOT_CHARS){
+  console.warn('История пропущена: сцена слишком большая для безопасного снимка.');
+  return null;
+ }
+ return snapshot;
 }
 function updateHistoryButtons(){
  const undo=document.querySelector('#undoAction'),redo=document.querySelector('#redoAction');
@@ -2976,8 +2971,9 @@ function recordHistory(){
  if(restoringHistory)return;
  try{
   const snapshot=historySnapshot();
+  if(!snapshot)return;
   if(snapshot===lastHistorySnapshot)return;
-  undoStack.push(lastHistorySnapshot||snapshot);
+  if(lastHistorySnapshot)undoStack.push(lastHistorySnapshot);
   if(undoStack.length>HISTORY_LIMIT)undoStack.shift();
   lastHistorySnapshot=snapshot;
   redoStack.length=0;
@@ -3001,12 +2997,16 @@ function restoreHistorySnapshot(snapshot){
 }
 function undoAction(){
  if(!undoStack.length)return;
- const current=historySnapshot(),previous=undoStack.pop();
+ const current=historySnapshot();
+ if(!current)return;
+ const previous=undoStack.pop();
  redoStack.push(current);restoreHistorySnapshot(previous);
 }
 function redoAction(){
  if(!redoStack.length)return;
- const current=historySnapshot(),next=redoStack.pop();
+ const current=historySnapshot();
+ if(!current)return;
+ const next=redoStack.pop();
  undoStack.push(current);restoreHistorySnapshot(next);
 }
 document.querySelector('#undoAction').addEventListener('click',undoAction);
@@ -3026,7 +3026,6 @@ document.addEventListener('click',event=>{
  recordHistory();
  setTimeout(()=>recordHistory(),0);
 },true);
-document.addEventListener('pointerup',()=>setTimeout(()=>recordHistory(),0),true);
 document.addEventListener('keyup',event=>{
  if(['Delete','Backspace'].includes(event.key))setTimeout(()=>recordHistory(),0);
 },true);
