@@ -1736,27 +1736,41 @@ function buildFenceLine(){
     piece.userData.gateBasePosition=piece.position.clone();
     piece.userData.gateIsOpen=false;
     if(gateMechanism==='swing'){
-     // До 2000 мм — одна створка, шире — две равные створки.
+     // Створки закреплены на неподвижных крайних столбах и вращаются от внешних петель навстречу друг другу.
      const leafCount=item.width<=2000?1:2;
-     const original=cloneIndependent(piece);
-     original.position.set(0,0,0);
-     original.rotation.set(0,0,0);
-     original.scale.set(1,1,1);
-     piece.clear();
      const leafWidth=item.width/leafCount;
+     let leafSource;
+     if(leafCount===2){
+      document.querySelector('#panelW').value=String(leafWidth);
+      makeFrame();
+      leafSource=cloneIndependent(frame);
+     }else{
+      leafSource=cloneIndependent(piece);
+     }
+     piece.children.forEach(child=>disposeObject(child));
+     piece.clear();
+     const postMaterial=material(colors.dark||0x30363b);
+     const supportWidth=120;
+     [-item.width/2,item.width/2].forEach(x=>{
+      const support=new THREE.Mesh(new THREE.BoxGeometry(supportWidth,height,supportWidth),postMaterial.clone());
+      support.name='Неподвижный опорный столб ворот';
+      support.position.set(x,height/2,0);
+      support.castShadow=true;support.receiveShadow=true;
+      piece.add(support);
+     });
      for(let leafIndex=0;leafIndex<leafCount;leafIndex++){
       const pivot=new THREE.Group();
       pivot.name='Створка '+(leafIndex+1)+' распашных ворот';
-      const leaf=cloneIndependent(original);
-      leaf.scale.x=1/leafCount;
+      const leaf=cloneIndependent(leafSource);
       leaf.position.x=leafIndex===0?leafWidth/2:-leafWidth/2;
+      if(leafIndex===1)leaf.scale.x=-1;
       pivot.position.x=leafIndex===0?-item.width/2:item.width/2;
       pivot.add(leaf);
       pivot.userData.closedRotation=0;
       pivot.userData.openRotation=(gateOpening==='inward'?1:-1)*(leafIndex===0?1:-1)*THREE.MathUtils.degToRad(82);
       piece.add(pivot);
      }
-     disposeObject(original);
+     disposeObject(leafSource);
      piece.userData.gateLeafCount=leafCount;
      piece.position.copy(cursor);
     }
