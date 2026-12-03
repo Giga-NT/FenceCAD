@@ -1218,9 +1218,11 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    // Локальный ноль модели переносится в центр основания.
    // При перестроении линии именно эта точка ставится на уровень земли.
    const anchor=new THREE.Vector3((modelBounds.min.x+modelBounds.max.x)/2,modelBounds.min.y,(modelBounds.min.z+modelBounds.max.z)/2).multiply(replacement.scale);
-   replacement.children.forEach(child=>child.position.sub(anchor));
    replacement.rotation.set(oldRotation.x,oldRotation.y+(turnModel?Math.PI/2:0),oldRotation.z);
    replacement.position.copy(oldPosition);
+   // Не сдвигаем только непосредственные дочерние Group: переносим anchor
+   // через внешнюю группу, чтобы корректно учитывать вложенные FBX/GLB-трансформы.
+   replacement.position.add(anchor.clone().applyEuler(replacement.rotation));
    target.children.filter(child=>child.userData?.isDecoration).forEach(child=>{target.remove(child);replacement.add(child);});
    replacement.name=replacement.name||'Секция из библиотеки';
    Object.assign(replacement.userData,oldUserData,replacementData);
@@ -1231,6 +1233,29 @@ function showSectionReplacementChoice(wrapper,targetOrTargets,button){
    replacement.userData.nominalWidth=fit?(Number(oldUserData.nominalWidth)||Number(oldUserData.gateWidth)||targetSize.x):orientedSize.x;
    replacement.userData.nominalHeight=fit?(Number(oldUserData.nominalHeight)||Number(oldUserData.gateHeight)||targetSize.y):modelSize.y;
    replacement.userData.manualPosition=false;replacement.userData.autoOriented=turnModel;
+   // Ворота/калитка из библиотеки должны сохранять управляющий шарнир.
+   // Импортированная модель становится полотном внутри pivot, а не заменяет
+   // сам управляющий узел. Поворот происходит вокруг боковой петли.
+   if((preservedType==='gate'||preservedType==='wicket')&&oldUserData.gateMechanism!=='sliding'){
+    const pivot=new THREE.Group();
+    pivot.name='Створка 1 · библиотечная модель';
+    pivot.userData.isGateLeafPivot=true;
+    pivot.userData.hingeSide=oldUserData.wicketHinge||'left';
+    const hingeLeft=pivot.userData.hingeSide==='left';
+    pivot.position.x=hingeLeft?-(Number(replacement.userData.nominalWidth)||targetSize.x)/2:(Number(replacement.userData.nominalWidth)||targetSize.x)/2;
+    const shift=hingeLeft?(Number(replacement.userData.nominalWidth)||targetSize.x)/2:-(Number(replacement.userData.nominalWidth)||targetSize.x)/2;
+    const modelChildren=[...replacement.children];
+    modelChildren.forEach(child=>{
+     replacement.remove(child);
+     child.position.x+=shift;
+     pivot.add(child);
+    });
+    pivot.userData.openRotation=(hingeLeft?-1:1)*THREE.MathUtils.degToRad(82);
+    pivot.userData.closedRotation=0;
+    replacement.add(pivot);
+    replacement.userData.gateLeafCount=1;
+    replacement.userData.gateIsOpen=false;
+   }
    parent.add(replacement);
    if(oldIndex>=0){parent.children.splice(parent.children.indexOf(replacement),1);parent.children.splice(oldIndex,0,replacement);}
    parent.remove(target);disposeObject(target);
